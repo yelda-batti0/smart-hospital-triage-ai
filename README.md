@@ -7,16 +7,16 @@ Sistem 5 modülden oluşur: ajan/PEAS, durum uzayında arama, Minimax/Alfa-Beta,
 
 | No | Rol | İsim | Öğrenci No | GitHub |
 |----|-----|------|------------|--------|
-| 1 | Proje Koordinatörü & Sistem Mimarı | Yelda Battı | ... | @yelda-batti0 |
-| 2 | Ajan & Durum Uzayı Modelleme Uzmanı | Rümeysa Kolukırık | ... | @rumeysakolukirik |
-| 3 | Bilgisiz Arama Algoritmaları Sorumlusu | Ela Tunç | ... | @elatunc1 |
-| 4 | Bilgili Arama Algoritmaları Sorumlusu | Ziya Coşğun | ... | @Ziyacosgun |
-| 5 | Rekabetçi Arama & Minimax Sorumlusu | İbrahim Can Güleç | ... | @ibrahimcangulec |
-| 6 | Alfa-Beta Budama & Analiz Sorumlusu | Sude Nur Yurt | ... | @sudenur93 |
-| 7 | Mantıksal Bilgi Tabanı Mühendisi | Furkan Uzun | ... | @furkanuzunz |
-| 8 | Çıkarım Motoru & Açıklama Modülü Sorumlusu | Şevval Çavuşoğlu | ... | @Sevvalcvsgl |
-| 9 | Bulanık Denetim & Matematiksel Modelleme | Nasuh Erdem | ... | @Nasuhrdm |
-| 10 | Arayüz (GUI) & Entegrasyon / Test Sorumlusu | Atalay Durmaz | ... | @Atalaydurmaz |
+| 1 | Proje Koordinatörü & Sistem Mimarı | Yelda Battı | B241200023 | @yelda-batti0 |
+| 2 | Ajan & Durum Uzayı Modelleme Uzmanı | Rümeysa Kolukırık | B231200006 | @rumeysakolukirik |
+| 3 | Bilgisiz Arama Algoritmaları Sorumlusu | Ela Tunç | B241200003 | @elatunc1 |
+| 4 | Bilgili Arama Algoritmaları Sorumlusu | Ziya Coşğun | B241200031 | @Ziyacosgun |
+| 5 | Rekabetçi Arama & Minimax Sorumlusu | İbrahim Can Güleç | B241200061 | @ibrahimcangulec |
+| 6 | Alfa-Beta Budama & Analiz Sorumlusu | Sude Nur Yurt | B241200068 | @sudenur93 |
+| 7 | Mantıksal Bilgi Tabanı Mühendisi | Furkan Uzun | B231200003 | @furkanuzunz |
+| 8 | Çıkarım Motoru & Açıklama Modülü Sorumlusu | Şevval Çavuşoğlu | Y255052066 | @Sevvalcvsgl |
+| 9 | Bulanık Denetim & Matematiksel Modelleme | Nasuh Erdem | B241200039 | @Nasuhrdm |
+| 10 | Arayüz (GUI) & Entegrasyon / Test Sorumlusu | Atalay Durmaz | B221200371 | @Atalaydurmaz |
 
 ## Kurulum
 
