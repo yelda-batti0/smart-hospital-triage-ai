@@ -7,16 +7,16 @@ Sistem 5 modülden oluşur: ajan/PEAS, durum uzayında arama, Minimax/Alfa-Beta,
 
 | No | Rol | İsim | Öğrenci No | GitHub |
 |----|-----|------|------------|--------|
-| 1 | Proje Koordinatörü & Sistem Mimarı | Yelda Batti | ... | @yelda-batti0 |
-| 2 | Ajan & Durum Uzayı Modelleme Uzmanı | ... | ... | @... |
-| 3 | Bilgisiz Arama Algoritmaları Sorumlusu | ... | ... | @... |
-| 4 | Bilgili Arama Algoritmaları Sorumlusu | ... | ... | @... |
-| 5 | Rekabetçi Arama & Minimax Sorumlusu | ... | ... | @... |
-| 6 | Alfa-Beta Budama & Analiz Sorumlusu | ... | ... | @... |
-| 7 | Mantıksal Bilgi Tabanı Mühendisi | ... | ... | @... |
-| 8 | Çıkarım Motoru & Açıklama Modülü Sorumlusu | ... | ... | @... |
-| 9 | Bulanık Denetim & Matematiksel Modelleme | ... | ... | @... |
-| 10 | Arayüz (GUI) & Entegrasyon / Test Sorumlusu | ... | ... | @... |
+| 1 | Proje Koordinatörü & Sistem Mimarı | Yelda Battı | ... | @yelda-batti0 |
+| 2 | Ajan & Durum Uzayı Modelleme Uzmanı | Rümeysa Kolukırık | ... | @rumeysakolukirik |
+| 3 | Bilgisiz Arama Algoritmaları Sorumlusu | Ela Tunç | ... | @elatunc1 |
+| 4 | Bilgili Arama Algoritmaları Sorumlusu | Ziya Coşğun | ... | @Ziyacosgun |
+| 5 | Rekabetçi Arama & Minimax Sorumlusu | İbrahim Can Güleç | ... | @ibrahimcangulec |
+| 6 | Alfa-Beta Budama & Analiz Sorumlusu | Sude Nur Yurt | ... | @sudenur93 |
+| 7 | Mantıksal Bilgi Tabanı Mühendisi | Furkan Uzun | ... | @furkanuzunz |
+| 8 | Çıkarım Motoru & Açıklama Modülü Sorumlusu | Şevval Çavuşoğlu | ... | @Sevvalcvsgl |
+| 9 | Bulanık Denetim & Matematiksel Modelleme | Nasuh Erdem | ... | @Nasuhrdm |
+| 10 | Arayüz (GUI) & Entegrasyon / Test Sorumlusu | Atalay Durmaz | ... | @Atalaydurmaz |
 
 ## Kurulum
 
