@@ -218,3 +218,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+# GitHub'daki mevcut .gitignore dosyasının SONUNA ekleyin
+.vscode/
+.idea/
+.DS_Store

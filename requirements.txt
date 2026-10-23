@@ -1,0 +1,5 @@
+# Ortak bağımlılıklar. Yeni paket eklemeden önce grupta haber verin.
+# Algoritma çekirdekleri hazır kütüphane ile YAZILMAZ (networkx A*, scikit-fuzzy vb. yasak).
+# Sadece GUI / grafik / test için kütüphane kullanılabilir.
+matplotlib
+pytest
