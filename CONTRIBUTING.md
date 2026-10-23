@@ -17,7 +17,7 @@ Sonra GitHub'da **Compare & pull request** ile PR aç, "Reviewers" kısmına koo
 
 ## Kurallar
 1. `main`'e doğrudan push yok.
-2. Her commit kendi hesabınla atılır. Başkasının kodunu sen commit'leme.
+2. Her commit kendi hesabınla atılır.
 3. Commit'ler sık ve küçük olsun (en az haftada birkaç kez). Son güne toplu yükleme yok.
 4. Commit mesajı ne yaptığını anlatır. Örnek: "UCS için kuyruk yapısı eklendi". Kötü örnek: "update", "deneme".
 5. Git e-postan GitHub hesabındaki doğrulanmış e-postalardan biri olmalı:
