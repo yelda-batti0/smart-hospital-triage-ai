@@ -56,3 +56,19 @@ Ayrıntılar için [CONTRIBUTING.md](CONTRIBUTING.md) dosyasına bakın. Özet:
 1. `main` dalına doğrudan push yok. Herkes kendi `feature/...` dalında çalışır, Pull Request açar.
 2. Herkes kendi GitHub hesabıyla, sık ve küçük commit atar.
 3. Kendi kodunu kendin yazar ve her satırını açıklayabilirsin.
+
+## Eşzamanlı Çalışma ve Bağımlılıklar
+
+Modüllerin çoğu birbirinden bağımsızdır, herkes hemen başlayabilir. Sadece aşağıdaki ortak formatlar ilk 2-3 gün içinde yazılı netleştirilmelidir (`docs/ARAYUZ_SOZLESMELERI.md`).
+
+| Önce | Sonra | Neden |
+|------|-------|-------|
+| Rol 2: graf formatı | Rol 3, 4 | Arama algoritmaları grafı kullanır. Beklerken 5-6 düğümlük deneme grafıyla çalışabilirler. |
+| Rol 7: olgu ve kural formatı | Rol 8 | Çıkarım motoru kuralların formatına göre yazılır. |
+| Rol 5: oyun durumu ve ağaç | Rol 6 | Alfa-Beta, Minimax ile aynı oyun ağacında karşılaştırılacak. |
+| Rol 7, 9: hasta verisi formatı | Rol 8, 9, 10 | Hasta verisi ortak kullanılır. |
+| Tüm modüller | Rol 10 gerçek entegrasyon | Arayüz sahte verilerle başlar, modüller bitince bağlanır. |
+
+Hemen paralel başlayabilenler: Rol 2, Rol 3-4 (deneme grafıyla), Rol 5, Rol 7, Rol 9, Rol 10 (iskelet).
+
+Zaman planı: 1. hafta formatlar ve iskelet, 2-3. hafta modüller, 4. hafta entegrasyon, 5. hafta rapor ve testler, 6. hafta sunum provası.
