@@ -10,3 +10,15 @@ Bu belge, akıllı hastane sistemi içindeki numune taşıma robotunun **yalnız
 | **E — Ortam (Environment)** | Tek katlı hastane bölümü; acil servis, laboratuvar, koridor kavşakları, malzeme deposu ve açık/kapalı bağlantılar. |
 | **A — Eyleyiciler (Actuators)** | Simülasyonda açık bağlantı üzerinden komşu düğüme ilerlemek ve hedefte durmak. |
 | **S — Sensörler / Girdiler (Sensors)** | Mevcut konum, hedef, harita, bağlantı süreleri ve kapalı koridor bilgisi. Bu bilgiler simülasyon verilerinden sağlanır. |
+
+## 2. Ortam Karakterizasyonu
+
+Bu sınıflandırma gerçek hastanenin tamamına değil, tanımlanan navigasyon simülasyonuna aittir.
+
+| Ortam Özelliği | Gerekçe |
+|---|---|
+| **Tam gözlemlenebilir** | Robot mevcut konumunu, hedefi, haritanın tamamını, bağlantı sürelerini ve kapalı bağlantıları arama başlamadan önce bilir. |
+| **Deterministik** | Açık bağlantı üzerinden yapılan hareket robotu belirtilen komşu düğüme kesin olarak götürür. Geçiş süreleri sabittir; rastgele hareket hatası veya gecikme modellenmez. |
+| **Ardışık** | Her hareket sonraki konumu, kullanılabilecek bağlantıları ve biriken yol maliyetini etkiler. Hareketler birbirinden bağımsız değildir. |
+| **Statik** | Bir arama ve rotanın izlenmesi boyunca bağlantı durumları ve süreleri değişmez. Farklı denemeler arasında koridorların açılıp kapanması, tek bir görev içindeki ortamı dinamik yapmaz. |
+| **Tek ajanlı** | Navigasyon alt modelinde tek robot vardır. Projenin diğer karar modüllerinin bulunması, bu navigasyon ortamını tek başına çok ajanlı yapmaz. |
