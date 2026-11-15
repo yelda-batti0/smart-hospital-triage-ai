@@ -115,6 +115,19 @@ class TestHospitalGraph(unittest.TestCase):
         with self.assertRaises(ValueError):
             create_scenario([("K1", "K2", 10)])
 
+        # 4. Hash edilemeyen veya str olmayan düğüm kimlikleri (ör. liste, sözlük, int)
+        with self.assertRaises(ValueError):
+            create_scenario([(["K1"], "K2")])
+
+        with self.assertRaises(ValueError):
+            create_scenario([("ACIL", ["K1"])])
+
+        with self.assertRaises(ValueError):
+            create_scenario([({"id": "K1"}, "K2")])
+
+        with self.assertRaises(ValueError):
+            create_scenario([(1, 2)])
+
 
 if __name__ == "__main__":
     unittest.main()

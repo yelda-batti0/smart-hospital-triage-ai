@@ -63,6 +63,13 @@ def create_scenario(blocked_edges=None):
 
         u, v = edge
 
+        # Düğüm kimliklerinin türünü sözlük kontrolünden önce doğrula (hash edilemeyen türleri önle)
+        if not isinstance(u, str) or not isinstance(v, str):
+            raise ValueError(
+                f"Geçersiz düğüm kimliği türü: ({type(u).__name__}, {type(v).__name__}). "
+                f"Düğüm kimlikleri 'str' olmalıdır."
+            )
+
         # Düğümlerin varlığını kontrol et
         if u not in graph or v not in graph:
             raise ValueError(f"Geçersiz düğüm kimliği: '{u}' veya '{v}' graf içinde bulunamadı.")

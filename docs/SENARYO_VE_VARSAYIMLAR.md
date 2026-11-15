@@ -24,5 +24,5 @@ Kapalı bağlantılar kullanılamaz. Bir rota araması ve rotanın izlenmesi sı
 ## 7. Modelin sınırları
 Navigasyon alt modelinde tek robot ve her görevde tek numune paketi vardır. Batarya tüketimi, numune sıcaklığı, bozulma, insanlarla anlık etkileşim ve çoklu teslimat sıralaması modellenmez. Robotun bir komşu düğüme hareketi kesin sonuçlu kabul edilir; rastgele gecikme veya hareket hatası eklenmez.
 
-## 8. Sonraki çalışma
-Düğüm ve bağlantı listeleri, koordinatlar, geçiş süreleri ve ortak Python veri formatı harita tasarımı aşamasında belirlenecektir. Graf formatı kesinleştiğinde docs/ARAYUZ_SOZLESMELERI.md dosyasının 1. bölümü tamamlanacaktır. Süre maliyeti ile sezgisel fonksiyonun birimleri arama sorumlusuyla uyumlu hâle getirilecektir.
+## 8. Sonraki çalışma ve entegrasyon
+Düğüm ve bağlantı listeleri, koordinatlar, geçiş süreleri ve ortak Python veri formatı tanımlanmış olup kullanıma hazırdır. Graf formatı ve sözleşme detayları docs/ARAYUZ_SOZLESMELERI.md dosyasında, Python veri modeli ve senaryo üreticisi ise src/search/hospital_graph.py dosyasında yer almaktadır. Bu aşamada Rol 3 ve 4 (arama algoritmaları) ile Rol 10 (grafik arayüz) sorumlularının entegrasyon incelemesi ve geri bildirimi beklenmektedir.
