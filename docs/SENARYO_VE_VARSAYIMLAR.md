@@ -6,6 +6,9 @@ Bu belge, numune taşıma robotunun navigasyon alt modülünü tanımlar. Projen
 ## 1. Senaryo ve amaç
 Hastane içinde numune taşıma görevini yerine getiren bir otonom robot modellenmektedir. Robot, acil servis numune teslim noktasındaki numune paketini laboratuvar numune kabul noktasına ulaştırır. Amaç, geçişe açık bağlantıları kullanarak toplam ulaşım süresi en düşük rotayı bulmaktır. Zorunlu arama yöntemlerinin sonuçları bu ortak model üzerinde karşılaştırılacaktır; her yöntemin en düşük maliyetli rotayı bulması beklenmez.
 
+**Rota isteği ayrımı:**
+ACIL → LAB senaryosu numune taşıma robotunun örnek görevidir. Ortak hastane grafı, farklı başlangıç ve hedeflere sahip rota istekleri için de kullanılabilir (ör. ACIL → AMELIYATHANE, ACIL → YOGUN_BAKIM). AMELIYATHANE ve YOGUN_BAKIM düğümlerine yönlendirme, numune robotunun hastayı taşıdığı anlamına gelmez; bu düğümler kaynak paylaşım modülünün seçtiği hedeflerin ortak haritadaki karşılığıdır. Kaynak paylaşım sonucunun rota isteğine dönüştürülmesi koordinatör (Rol 1) ve GUI sorumlusuyla (Rol 10) entegrasyon gerektirir; bu entegrasyon henüz uygulanmamıştır.
+
 ## 2. Görevin başlangıcı ve tamamlanması
 Görev, numune paketi robota yüklenmiş ve robot acil servis teslim noktasındayken başlar. Robot laboratuvar numune kabul noktasına ulaştığında görev tamamlanmış kabul edilir. Yükleme, boşaltma ve numunenin laboratuvarda işlenmesi kapsam dışındadır.
 
@@ -21,7 +24,26 @@ Robot arama başlamadan önce haritanın tamamını, kendi konumunu, hedefi, ba�
 ## 6. Kapalı koridorlar ve ortamın değişimi
 Kapalı bağlantılar kullanılamaz. Bir rota araması ve rotanın izlenmesi sırasında bağlantı durumları ve süreler değişmez. Farklı denemeler arasında bağlantılar açılıp kapatılabilir. Hedefe açık bir rota bulunmuyorsa sistem hedefe ulaşılamadığını bildirir.
 
-## 7. Modelin sınırları
+## 7. Modelin sınırları ve hız varsayımı
+
+**Robotun azami hız varsayımı:** Bu modelde robotun azami hızı `v_max = 1 m/s` olarak seçilmiştir.
+
+Bu varsayım, Manhattan sezgiselinin kabul edilebilir (admissible) kalması için gereken kenar maliyet alt sınırını belirler:
+
+```
+t(u, v) >= d(u, v) / v_max
+```
+
+Burada `d(u, v) = abs(x_u - x_v) + abs(y_u - y_v)` Manhattan mesafesidir (metre), `t(u, v)` ise bağlantı geçiş süresidir (saniye).
+
+**Önemli not:** "v_max = 1 m/s" demek tek başına Manhattan tahminini garanti etmez. Bu modelde Manhattan mesafesinin süre alt sınırı olması, her kenar maliyetinin yukarıdaki koşulu ayrıca sağlamasıyla güvence altına alınmaktadır. Mevcut tüm bağlantılarda ve eklenen yeni bağlantılarda bu koşul doğrulanmıştır.
+
+Sezgisel fonksiyonun önerilen biçimi:
+```
+h(n) = (abs(x_n - x_goal) + abs(y_n - y_goal)) / v_max
+```
+Sonuç saniye cinsindendir. Hedef düğümde `h(goal) = 0` olur.
+
 Navigasyon alt modelinde tek robot ve her görevde tek numune paketi vardır. Batarya tüketimi, numune sıcaklığı, bozulma, insanlarla anlık etkileşim ve çoklu teslimat sıralaması modellenmez. Robotun bir komşu düğüme hareketi kesin sonuçlu kabul edilir; rastgele gecikme veya hareket hatası eklenmez.
 
 ## 8. Sonraki çalışma ve entegrasyon
