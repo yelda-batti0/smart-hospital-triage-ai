@@ -5,34 +5,51 @@ Bu modül, numune taşıma robotunun navigasyon alt modülü için ortak hastane
 grafını, düğüm koordinatlarını ve koridor kapatma senaryosu üreticisini tanımlar.
 docs/ARAYUZ_SOZLESMELERI.md (Bölüm 1) ve docs/SENARYO_VE_VARSAYIMLAR.md sözleşmelerine
 uygun olarak hazırlanmıştır.
+
+Ortak harita notu:
+    Bu grafın ACIL→LAB varsayılan rotası numune taşıma robotuna ait örnek senaryodur.
+    Arama algoritmaları grafı, başlangıcı ve hedefi parametre olarak alarak farklı
+    rota isteklerini (ör. ACIL→AMELIYATHANE) de karşılayabilir. Arama fonksiyonlarının
+    kesin imzası Rol 3 ve 4 ile kararlaştırılacaktır.
 """
 
-# 1. Düğümler ve koordinat bilgileri (metre cinsinden x, y ve kat = 0)
+# 1. Düğümler ve koordinat bilgileri (metre cinsinden x, y; kat = 0)
+#    Koordinatlar ve süreler simülasyon tasarımı değerleridir.
 nodes = {
-    "ACIL": {"name": "Acil servis numune teslim noktası", "x": 0.0, "y": 0.0, "floor": 0},
-    "K1": {"name": "Acil çıkış kavşağı", "x": 0.0, "y": 10.0, "floor": 0},
-    "K2": {"name": "Kuzey koridor kavşağı", "x": -10.0, "y": 10.0, "floor": 0},
-    "K3": {"name": "Orta koridor kavşağı", "x": 10.0, "y": 10.0, "floor": 0},
-    "K4": {"name": "Güney koridor kavşağı", "x": 10.0, "y": 20.0, "floor": 0},
-    "K5": {"name": "Laboratuvar yaklaşım kavşağı", "x": 0.0, "y": 30.0, "floor": 0},
-    "LAB": {"name": "Laboratuvar numune kabul noktası", "x": 0.0, "y": 40.0, "floor": 0},
-    "DEPO": {"name": "Malzeme deposu", "x": -20.0, "y": 10.0, "floor": 0},
+    "ACIL":         {"name": "Acil servis numune teslim noktası",   "x":   0.0, "y":  0.0, "floor": 0},
+    "K1":           {"name": "Acil çıkış kavşağı",                  "x":   0.0, "y": 10.0, "floor": 0},
+    "K2":           {"name": "Kuzey koridor kavşağı",               "x": -10.0, "y": 10.0, "floor": 0},
+    "K3":           {"name": "Orta koridor kavşağı",                "x":  10.0, "y": 10.0, "floor": 0},
+    "K4":           {"name": "Güney koridor kavşağı",               "x":  10.0, "y": 20.0, "floor": 0},
+    "K5":           {"name": "Laboratuvar yaklaşım kavşağı",        "x":   0.0, "y": 30.0, "floor": 0},
+    "LAB":          {"name": "Laboratuvar numune kabul noktası",    "x":   0.0, "y": 40.0, "floor": 0},
+    "DEPO":         {"name": "Malzeme deposu",                      "x": -20.0, "y": 10.0, "floor": 0},
+    # Entegrasyon için eklenen düğümler (simülasyon konumları):
+    "AMELIYATHANE": {"name": "Ameliyathane",                        "x":  20.0, "y": 20.0, "floor": 0},
+    "YOGUN_BAKIM":  {"name": "Yoğun bakım ünitesi",                 "x":  20.0, "y": 10.0, "floor": 0},
 }
 
 # 2. Ortak graf komşuluk sözlüğü (graph[u] = {v: gecis_suresi_saniye})
-# Bütün bağlantılar çift yönlü (yönsüz) ve iki yönde eşit pozitif süre maliyetine sahiptir.
+#    Bütün bağlantılar çift yönlü (yönsüz) ve iki yönde eşit pozitif süre maliyetine sahiptir.
+#    Sezgisel uyum: her kenarda t(u,v) >= (|x_u - x_v| + |y_u - y_v|) / v_max
+#    burada v_max = 1 m/s. Bu koşul hem mevcut hem yeni bağlantılarda sağlanmıştır.
 graph = {
-    "ACIL": {"K1": 10},
-    "K1": {"ACIL": 10, "K2": 15, "K3": 10, "K5": 65},
-    "K2": {"K1": 15, "K5": 35, "DEPO": 10},
-    "K3": {"K1": 10, "K4": 10},
-    "K4": {"K3": 10, "K5": 20},
-    "K5": {"K1": 65, "K2": 35, "K4": 20, "LAB": 10},
-    "LAB": {"K5": 10},
-    "DEPO": {"K2": 10},
+    "ACIL":         {"K1": 10},
+    "K1":           {"ACIL": 10, "K2": 15, "K3": 10, "K5": 65},
+    "K2":           {"K1": 15, "K5": 35, "DEPO": 10},
+    "K3":           {"K1": 10, "K4": 10, "YOGUN_BAKIM": 10},
+    "K4":           {"K3": 10, "K5": 20, "AMELIYATHANE": 10, "YOGUN_BAKIM": 20},
+    "K5":           {"K1": 65, "K2": 35, "K4": 20, "LAB": 10},
+    "LAB":          {"K5": 10},
+    "DEPO":         {"K2": 10},
+    "AMELIYATHANE": {"K4": 10},
+    "YOGUN_BAKIM":  {"K3": 10, "K4": 20},
 }
 
-# 3. Varsayılan başlangıç ve hedef düğümleri
+# 3. Varsayılan başlangıç ve hedef düğümleri (numune taşıma örnek senaryosu)
+#    Bu değerler yalnızca örnek varsayılanlardır. Arama çağrıları grafı, başlangıcı
+#    ve hedefi parametre olarak almalıdır; örnek: search(graph, start, goal).
+#    Haritadaki geçerli herhangi bir düğüm başlangıç veya hedef olabilir.
 start = "ACIL"
 goal = "LAB"
 
