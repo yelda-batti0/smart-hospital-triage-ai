@@ -100,13 +100,315 @@ Her arama fonksiyonu aynı alanları döndürmeli, böylece karşılaştırma ta
 - **Fonksiyon imzası:** (Rol 3 ve 4 birlikte karar verir)
 
 ## 3. Hasta verisi formatı (Rol 7, 8, 9 ortak kullanır)
-Alanlar, birimler ve aralıklar: yaş, tansiyon, ateş, nabız, ağrı seviyesi, göğüs ağrısı (var/yok), tahlil sonuçları
-- **Karar:** (Rol 7 önerir, Rol 9 ve 8 onaylar)
+
+Rol 7 Aşama 1 hasta sözleşmesi: `src/rules/patient_model.py` içindeki
+`PatientData` dataclass kullanılır. Rol 8 ve Rol 9 ile entegrasyon bu ortak
+model üzerinden yapılacaktır; sözleşme koordinatör ve ilgili rollerle paylaşılır.
+
+**Bütün sayısal aralıklar eğitim amaçlı simülasyon sınırlarıdır. Klinik normal
+aralıkları veya tanı eşikleri değildir.** Sınırlar dahildir; bu model tanı,
+risk sınıfı veya aciliyet katsayısı üretmez.
+
+### 3.1. Hasta alanları
+
+| Alan | Saklanan Python türü | Birim | Kabul edilen aralık / anlam | Varsayılan |
+|---|---|---|---|---|
+| `age` | `int` | yıl | 0–120 | Zorunlu |
+| `temperature` | `float \| None` | °C | 30–45 | `None` |
+| `heart_rate` | `int \| None` | bpm | 20–250 | `None` |
+| `systolic_bp` | `int \| None` | mmHg | 40–300 | `None` |
+| `diastolic_bp` | `int \| None` | mmHg | 20–200 | `None` |
+| `pain_level` | `int \| None` | 0–10 ölçeği | 0–10 | `None` |
+| `chest_pain` | `bool \| None` | Yok | `True`: var, `False`: yok, `None`: bilinmiyor | `None` |
+| `lab_results` | `dict[str, float \| bool]` | Tahlile bağlı | Desteklenen anahtarlar §3.2'de | Bağımsız boş sözlük |
+
+- Sıcaklık için `int` veya `float` girdi kabul edilir; değer `float` saklanır.
+  Tamsayı alanlarında `80.0` gibi kesirsiz `float` değerler de reddedilir.
+- Sayısal alanlarda `bool`, metin ve diğer türler kabul edilmez. NaN ve
+  pozitif/negatif sonsuz değerler reddedilir; metinden sayıya dönüşüm yapılmaz.
+- İki tansiyon değeri de verilmişse `systolic_bp > diastolic_bp` olmalıdır.
+  Yalnız birinin bilindiği durum kabul edilir; diğeri `None` kalır.
+- Yanlış türlerde `TypeError`; sınır, sonluluk, tansiyon ilişkisi veya
+  desteklenmeyen tahlil anahtarı hatalarında `ValueError` üretilir. Tamsayı
+  alanına verilen NaN/sonsuz `float`, tür hatasıdır.
+- Doğrulama nesne oluşturulurken yapılır. Model değiştirilebilir bir dataclass'tır;
+  sonradan doğrudan alan ataması doğrulama çalıştırmaz. Yeni girdiler için yeni
+  `PatientData` oluşturulmalıdır.
+
+### 3.2. Desteklenen tahliller
+
+Tahlil tanımları modüldeki `LAB_TESTS` sözlüğünde tutulur.
+
+| Anahtar | Saklanan tür | Birim | Simülasyon sınırı / anlam |
+|---|---|---|---|
+| `glucose` | `float` | mg/dL | 0–1000 |
+| `crp` | `float` | mg/L | 0–500 |
+| `troponin_positive` | `bool` | Yok | Dışarıdan sağlanan pozitif/negatif bulgu |
+
+Sayısal tahliller `int` veya `float` alır ve `float` saklanır; `bool`, NaN ve
+sonsuz değerler kabul edilmez. `troponin_positive` yalnızca `bool` alır;
+sayısal troponin ölçümünden bu model içinde türetilmez. Otomatik birim dönüşümü
+yapılmaz. Anahtarlar `str` olmalı; bilinmeyen anahtarlar reddedilir.
+
+Eksik tahlil sözlükte bulunmaz; tahlil değeri olarak `None` kabul edilmez.
+`lab_results=None` geçersizdir; tahlil yoksa `{}` kullanılır. Varsayılan sözlük
+`default_factory=dict` ile her hastada ayrı oluşturulur. Dışarıdan verilen
+sözlük de kopyalanır; çağıranın sözlüğü değiştirilmez.
+
+### 3.3. Başlangıç olguları ve eksik veri
+
+Fonksiyon: `patient_to_facts(patient: PatientData) -> dict[str, int | float | bool]`.
+
+- Bilinen hasta alanları aynı adla aktarılır: `age`, `temperature` vb.
+- Tahliller `lab.glucose`, `lab.crp`, `lab.troponin_positive` adlarıyla aktarılır;
+  hasta alanlarıyla isim çakışması oluşmaz.
+- `None` ölçümler ve bulunmayan tahliller sonuç sözlüğüne eklenmez. Bilinmeyen
+  bir değer `False`, sıfır veya normal bulgu olarak değerlendirilmez.
+- Açıkça verilmiş `False` ve sıfır korunur. Örneğin `chest_pain=False` bilinen
+  olumsuz bulgudur; `chest_pain=None` bilinmeyendir.
+- Yeni bir olgu sözlüğü döner; hasta nesnesi ve tahlil sözlüğü değiştirilmez.
+  Fonksiyon yalnızca veri aktarır; çıkarım veya koşul değerlendirmesi yapmaz.
+
+### 3.4. Örnek kullanım
+
+```python
+from src.rules.patient_model import PatientData, patient_to_facts
+
+patient = PatientData(
+    age=45,
+    temperature=37.2,
+    heart_rate=80,
+    systolic_bp=120,
+    diastolic_bp=80,
+    pain_level=3,
+    chest_pain=False,
+    lab_results={"glucose": 95.0, "troponin_positive": False},
+)
+facts = patient_to_facts(patient)
+# {"age": 45, "temperature": 37.2, "heart_rate": 80,
+#  "systolic_bp": 120, "diastolic_bp": 80, "pain_level": 3,
+#  "chest_pain": False, "lab.glucose": 95.0,
+#  "lab.troponin_positive": False}
+
+partial_patient = PatientData(age=30)
+partial_facts = patient_to_facts(partial_patient)
+# {"age": 30}; eksik ölçümlerden olumsuz bulgu üretilmez.
+```
 
 ## 4. Kural / olgu formatı (Rol 7 üretir; Rol 8 işletir)
-- Olgu nasıl temsil edilir: **Karar:**
-- Kural nasıl temsil edilir (koşullar, sonuç, öncelik): **Karar:**
-- Açıklama için hangi bilgi saklanır (tetiklenen kurallar, sıra): **Karar:**
+
+Rol 7 kataloğu `src/rules/knowledge_base.py`, çakışma çözümü
+`src/rules/conflict_resolution.py` dosyasındadır.
+**Bütün kurallar ve eşikler eğitim amaçlı simülasyon içindir; gerçek klinik
+teşhis, tedavi veya triyaj standardı olarak kullanılamaz.** `priority`, kural
+önceliğidir; bulanık modülün aciliyet katsayısı değildir.
+
+### 4.1. Kural yapısı
+
+Katalog bir kural sözlükleri listesidir. Her sözlük tam olarak şu alanları içerir:
+
+| Alan | Tür | Sözleşme |
+|---|---|---|
+| `id` | `str` | Benzersiz `R001`–`R999` kimliği |
+| `name` | `str` | Boş olmayan kural adı |
+| `conditions` | `list[dict]` | Boş olmayan koşullar; hepsi AND ile birleşir |
+| `conclusion` | `dict` | Tek sonuç: `{"fact": olgu_adı, "value": değer}` |
+| `priority` | `int` | Pozitif; `bool` kabul edilmez |
+| `explanation` | `str` | Boş olmayan sabit simülasyon gerekçesi |
+
+Her koşul tam olarak `field`, `operator`, `value` alanlarını içerir. Desteklenen
+işleçler: `==`, `!=`, `<`, `<=`, `>`, `>=`. Mantıksal olgularda yalnızca `==`
+ve `!=` geçerlidir. OR için aynı sonucu üreten ayrı kurallar yazılır.
+Koşullar veri olarak tutulur; `eval` veya dinamik kod çalıştırma kullanılmaz.
+
+Tamsayı girdilerinin koşul sabitleri `int`, mantıksal girdilerinki `bool`
+olmalıdır. Sıcaklık ve sayısal tahlil koşulları sonlu `int` veya `float` alır;
+sayısal sabit olarak `bool` kabul edilmez. `None` koşul sabiti olamaz.
+
+Örnek kural (katalogdaki R015):
+
+```python
+{
+    "id": "R015",
+    "name": "Göğüs ağrısı ve tahlil birleşimi",
+    "conditions": [
+        {"field": "risk.chest_pain", "operator": "==", "value": True},
+        {"field": "risk.positive_troponin", "operator": "==", "value": True},
+    ],
+    "conclusion": {"fact": "risk.chest_lab_combination", "value": True},
+    "priority": 90,
+    "explanation": "Simülasyonda göğüs ağrısı ve pozitif tahlil birlikte ayrı bir risk göstergesidir; tanı değildir.",
+}
+```
+
+### 4.2. Olgu adları ve sonuçların ayrımı
+
+- Başlangıç olguları yalnızca §3'teki `patient_to_facts(patient)` üzerinden alınır:
+  `age`, `temperature`, `heart_rate`, `systolic_bp`, `diastolic_bp`, `pain_level`,
+  `chest_pain`, `lab.glucose`, `lab.crp`, `lab.troponin_positive`.
+  Anahtar ve tür sözlüğü `INPUT_FACT_TYPES` sabitindedir.
+- Ara risk adları `INTERMEDIATE_FACTS` içinde tanımlıdır. Kurallar bunları
+  yalnızca `True` olarak üretir; yoklukları `False` anlamına gelmez.
+  Birden fazla bağımsız risk aynı anda korunabilir.
+- Nihai alan `decision.review_level` olup izin verilen değerleri
+  `priority_review` ve `routine_review`'dur (`FINAL_FACT_VALUES`). Bunlar aynı
+  alanın birbirini dışlayan **aday** değerleridir. Nihai alan koşul olarak
+  kullanılamaz; doğrulama bunu reddeder.
+- Kurallar başlangıç ölçümlerini değiştiremez. Aynı ara sonuç birden fazla
+  kuralla desteklenebilir; motor destekleyen kural kimliklerini korumalıdır.
+
+### 4.3. Kural kataloğu
+
+Tablodaki bütün koşullar birlikte sağlanmalıdır. Ara sonuçlar `True` değerindedir.
+Eşikler hasta modelinin geçerlilik sınırlarından farklı olarak yalnızca demo
+kural eşikleridir; yaş gruplarına göre klinik uyarlama yapılmamaktadır.
+
+| Kimlik | Koşullar | Sonuç | Öncelik |
+|---|---|---|---:|
+| R001 | `age >= 65` | `risk.advanced_age` | 30 |
+| R002 | `temperature >= 38` | `risk.fever` | 40 |
+| R003 | `temperature < 35` | `risk.low_temperature` | 55 |
+| R004 | `heart_rate > 100` | `risk.fast_heart_rate` | 40 |
+| R005 | `heart_rate < 50` | `risk.slow_heart_rate` | 50 |
+| R006 | `systolic_bp < 90` | `risk.low_blood_pressure` | 65 |
+| R007 | `systolic_bp >= 160`, `diastolic_bp >= 100` | `risk.high_blood_pressure` | 55 |
+| R008 | `pain_level >= 7` | `risk.severe_pain` | 50 |
+| R009 | `chest_pain == True` | `risk.chest_pain` | 60 |
+| R010 | `lab.glucose < 70` | `risk.low_glucose` | 65 |
+| R011 | `lab.glucose >= 200` | `risk.high_glucose` | 50 |
+| R012 | `lab.crp >= 10` | `risk.inflammation_marker` | 40 |
+| R013 | `lab.troponin_positive == True` | `risk.positive_troponin` | 80 |
+| R014 | `risk.fever == True`, `risk.fast_heart_rate == True`, `risk.inflammation_marker == True` | `risk.combined_inflammation` | 70 |
+| R015 | `risk.chest_pain == True`, `risk.positive_troponin == True` | `risk.chest_lab_combination` | 90 |
+| R016 | `risk.advanced_age == True`, `risk.low_blood_pressure == True` | `risk.age_pressure_combination` | 80 |
+| R017 | `risk.combined_inflammation == True` | `decision.review_level = priority_review` | 80 |
+| R018 | `risk.chest_lab_combination == True` | `decision.review_level = priority_review` | 100 |
+| R019 | `risk.age_pressure_combination == True` | `decision.review_level = priority_review` | 90 |
+| R020 | `temperature >= 36`, `temperature < 38`, `heart_rate >= 60`, `heart_rate <= 100`, `pain_level <= 3`, `chest_pain == False` | `decision.review_level = routine_review` | 10 |
+
+R020 yalnızca listelenen ölçümlere dayanan bir adaydır; diğer risklerin yokluğunu
+veya hastanın sağlıklı olduğunu belirtmez. Hiçbir kuralın eşleşmemesi de
+"sağlıklı" veya otomatik rutin karar anlamına gelmez.
+
+### 4.4. Rol 8 entegrasyon sözleşmesi
+
+1. Girdiyi `patient_to_facts(patient)` ile, kataloğu `get_rules()` ile al.
+   Katalog kimlik sırasındadır; önceliğe göre sıralanmış değildir. Hasta nesnesini
+   ve ortak kataloğu değiştirme; her hasta için ayrı çalışma olguları kullan.
+2. Önce koşulun olgusu mevcut mu ve değeri biliniyor mu kontrol et. Eksik veya
+   `None` bir olgu, **`!=` dahil hiçbir işleçte** koşulu sağlamaz. Örneğin eksik
+   `chest_pain`, `chest_pain != False` koşulunu sağlamaz. Açıkça verilmiş
+   `False` ve sıfır ise bilinen değerlerdir.
+3. Bir kural ancak bütün koşulları sağlandığında uygulanabilir. Koşul
+   değerlendirmesini ve ileri/geri zincirleme motorunu Rol 8 yazar.
+4. Ara riskleri çalışma olgularına ekle; başlangıç olgularını değiştirme.
+   Aynı kuralı aynı hasta değerlendirmesinde tekrar tekrar çalıştırma ve yeni
+   ara olgu oluşmadığında ara olgu zincirlemesini bitir.
+5. Ara olgular tamamlandıktan sonra nihai kuralları değerlendir. Nihai adayları
+   olgu sözlüğünde birbirinin üzerine yazma; kural kimliği, sonuç ve öncelik
+   bilgileriyle ayrı listede tut. Nihai adaylar başka kuralı tetiklemez.
+6. Nihai aday listesini `resolve_conflicts(candidates)` fonksiyonuna ver.
+   Yüksek `priority` önce, eşitlikte `id` artan sıra uygulanır. Aynı nihai
+   değeri destekleyen bütün kimlikler korunur; farklı değer önerenler elenir.
+   Ara riskler çalışma olgularında korunur. İstenirse uygulanmış ara kurallar
+   da listeye eklenebilir; bağımsız sonuçlar çözümde birlikte yer alır.
+7. İz kaydı için kuralın `id`, `name`, `explanation` alanlarını, kullanılan
+   olguları ve değerlerini, sonucu ve tetiklenme sırasını sakla. Sabit açıklama
+   metni katalogdan gelir; dinamik açıklama ve iz mekanizması Rol 8'e aittir.
+
+`decision.review_level`, Rol 9'un aciliyet çıktısı değildir ve onu değiştirmez.
+Henüz kesinleşmemiş bulanık çıktı sözleşmesine bağlı kural eklenmemiştir.
+
+### 4.5. Beklenen zincirleme örnekleri ve doğrulama API'si
+
+Örnek hasta: `PatientData(age=70, temperature=39.0, heart_rate=110,
+lab_results={"crp": 20.0})`. Rol 8 motoru eklendiğinde beklenen bağlantılar:
+
+```text
+temperature=39 → R002 → risk.fever=True ──────────────────┐
+heart_rate=110 → R004 → risk.fast_heart_rate=True ─────────┼→ R014
+lab.crp=20    → R012 → risk.inflammation_marker=True ─────┘
+                     → risk.combined_inflammation=True
+                     → R017 → decision.review_level=priority_review (aday)
+age=70        → R001 → risk.advanced_age=True (bağımsız olarak korunur)
+```
+
+Çakışma demosu için `age=70`, `temperature=37`, `heart_rate=80`,
+`systolic_bp=80`, `diastolic_bp=50`, `pain_level=2`, `chest_pain=False`
+girdileri seçilebilir. Statik kural yapısına göre R001 ve R006 → R016 → R019
+öncelikli adayı, R020 rutin adayı destekler. Motor bu adayları ürettikten sonra
+`resolve_conflicts` R019'u seçer. Hasta üzerinden adayların üretilmesi henüz
+uygulanmamıştır; bu örnekler çalışan çıkarım motoru sonuçları değildir.
+
+- `validate_rule(rule: dict) -> None`: Tek kuralın alanlarını, kimlik biçimini,
+  koşullarını, olgu türlerini, sonuçlarını ve pozitif önceliğini doğrular.
+- `validate_knowledge_base(rules: list[dict]) -> None`: Boş olmayan listeyi,
+  her kuralı ve kimliklerin benzersizliğini doğrular.
+- `get_rules() -> list[dict]`: Doğrulamadan sonra kataloğun bağımsız derin
+  kopyasını verir; iç içe koşul/sonuç sözlükleri de paylaşılmaz.
+
+Yanlış türlerde `TypeError`, geçersiz yapı veya değerlerde `ValueError`
+üretilir. Doğrulama semantik/klinik doğruluk, koşulların hasta üzerinde
+eşleşmesi, bütün olası döngüler veya uçtan uca çıkarım garantisi vermez.
+Katalog testleri kural yapısını, örnek zincirlerin statik bağlantılarını,
+ara olgu grafiğinin döngüsüzlüğünü ve başlangıç adlarından yapısal
+erişilebilirliği doğrular. Yapısal erişilebilirlik, sayısal koşulların aynı
+hastada gerçekten sağlanabilir olduğunu kanıtlamaz. Ayrı çakışma çözümü
+testleri uygulanabilir kabul edilen adayları kullanır; çıkarım motoru ve
+dinamik açıklama mekanizması çalıştırılmaz.
+
+### 4.6. Çakışma çözümü API'si
+
+- `sort_rules(rules: list[dict]) -> list[dict]`: Geçerli kuralları `priority`
+  azalan, eşitlikte `id` artan sırada döndürür. Koşulları değerlendirmez.
+- `resolve_conflicts(candidates: list[dict]) -> dict`: Rol 8'in koşulları
+  sağlanmış olarak belirlediği **tam kural sözlüklerini** alır; aynı olgu için
+  ilk sıradaki değeri seçer. Nihai adaylar ara zincirleme bittikten sonra verilir.
+
+Her iki fonksiyon girdi listesini ve iç içe kural sözlüklerini değiştirmez;
+sonuçlardaki kurallar bağımsız derin kopyalardır. Boş liste kabul edilir.
+Boş olmayan listeler `validate_knowledge_base` ile doğrulanır; geçersiz
+türler `TypeError`, geçersiz değer/yapı veya tekrarlanan ID'ler `ValueError`
+üretir. Yalnız ID ya da daraltılmış sonuç sözlüğü aday yerine geçmez.
+
+`resolve_conflicts` dönüşü:
+
+| Anahtar | Biçim | Anlam |
+|---|---|---|
+| `facts` | `{olgu_adı: değer}` | Seçilen sonuçlar; yalnız verilen adayların sonuçlarını içerir |
+| `supporting_rules` | `{olgu_adı: [ID, ...]}` | Seçilen değeri destekleyen bütün adaylar |
+| `winners` | `{olgu_adı: kural}` | Seçilen değerin en öncelikli temsilci kuralı; bütün alanlarıyla |
+| `rejected` | `{olgu_adı: [kural, ...]}` | Farklı değer önerdiği için elenen adaylar; bütün alanlarıyla |
+
+Destekleyici ID'ler ve elenen kurallar öncelik/ID sırasındadır. Aynı değeri
+destekleyen düşük öncelikli bir aday elenmez. Elenen aday bulunmayan bir olgu
+için `rejected[olgu_adı]` boş listedir. Kazanan ve elenen kayıtlar açıklama
+için `id`, `name`, `priority`, `conclusion`, `explanation` bilgilerini taşır;
+gerçek tetiklenme sırası ve kullanılan ölçümler Rol 8'in iz kaydından gelir.
+
+Boş sonuç: `{"facts": {}, "supporting_rules": {}, "winners": {}, "rejected": {}}`.
+Başlangıç olguları bu çıktıya otomatik eklenmez. Yalnız nihai kurallar verilirse
+Rol 8 ara riskleri mevcut çalışma olgularında ayrıca korumalıdır.
+
+```python
+from src.rules.knowledge_base import get_rules
+from src.rules.conflict_resolution import resolve_conflicts
+
+by_id = {rule["id"]: rule for rule in get_rules()}
+# Yalnız çözüm API'si demosu: adayların koşulları burada değerlendirilmez.
+result = resolve_conflicts([by_id["R020"], by_id["R018"]])
+assert result["facts"] == {"decision.review_level": "priority_review"}
+assert result["supporting_rules"]["decision.review_level"] == ["R018"]
+assert result["winners"]["decision.review_level"]["id"] == "R018"
+assert result["rejected"]["decision.review_level"][0]["id"] == "R020"
+```
+
+Bu yapay aday örneği R018 ve R020'nin aynı hastada tetiklenebildiğini iddia
+etmez; katalogda göğüs ağrısı koşulları birbirini dışlar. Gerçek girdilere
+uygun R019/R020 aday örneği §4.5'tedir. R017, R018 ve R019 birlikte verilirse
+destekleyici ID'ler `["R018", "R019", "R017"]` olur ve hiçbiri elenmez.
+
+Rol 7'nin toplu açıklaması ve hasta senaryoları: `docs/KURAL_TABANI.md`.
 
 ## 5. Bulanık triyaj çıktısı (Rol 9 üretir)
 - Çıkış: aciliyet katsayısı (0-100 aralığı gibi): **Karar:**
