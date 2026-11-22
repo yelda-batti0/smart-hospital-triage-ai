@@ -1,26 +1,22 @@
+"""BFS, DFS ve UCS algoritmaları ile kullandıkları veri yapıları."""
+
 from collections.abc import Mapping
 from math import isfinite
 from numbers import Real
 from time import perf_counter
 
 
-
-# QUEUE - KUYRUK VERİ YAPISI
-
-
+# Queue, BFS algoritmasında FIFO sırasını sağlar.
 class Queue:
-    """FIFO (ilk giren ilk çıkar) kuyruk veri yapısı."""
 
     def __init__(self):
         self.items = []
         self.front = 0
 
     def enqueue(self, item):
-        """Elemanı kuyruğun sonuna ekler."""
         self.items.append(item)
 
     def dequeue(self):
-        """Kuyruğun başındaki elemanı çıkarır."""
         if self.is_empty():
             raise IndexError("Kuyruk boş!")
 
@@ -29,69 +25,50 @@ class Queue:
         return item
 
     def is_empty(self):
-        """Kuyrukta bekleyen eleman olup olmadığını döndürür."""
         return self.front >= len(self.items)
 
     def to_list(self):
-        """Yalnızca henüz çıkarılmamış elemanları döndürür."""
         return self.items[self.front:]
 
 
-# STACK - YIĞIN VERİ YAPISI
-
-
+# Stack, DFS algoritmasında LIFO sırasını sağlar.
 class Stack:
-    """LIFO (son giren ilk çıkar) yığın veri yapısı."""
 
     def __init__(self):
         self.items = []
 
     def push(self, item):
-        """Elemanı yığının tepesine ekler."""
         self.items.append(item)
 
     def pop(self):
-        """Yığının tepesindeki elemanı çıkarır."""
         if self.is_empty():
             raise IndexError("Yığın boş!")
         return self.items.pop()
 
     def peek(self):
-        """Yığının tepesindeki elemanı çıkarmadan döndürür."""
         if self.is_empty():
             raise IndexError("Yığın boş!")
         return self.items[-1]
 
     def is_empty(self):
-        """Yığında bekleyen eleman olup olmadığını döndürür."""
         return len(self.items) == 0
 
     def to_list(self):
-        """Yığın elemanlarını tabandan tepeye doğru döndürür."""
         return self.items.copy()
 
 
-
-# PRIORITY QUEUE - ÖNCELİK KUYRUĞU
-
-
+# PriorityQueue, UCS için en düşük maliyetli düğümü seçer.
 class PriorityQueue:
-    """En düşük öncelik değerini önce çıkaran öncelik kuyruğu.
-
-    Aynı önceliğe sahip elemanlar eklenme sırasına göre çıkarılır.
-    """
 
     def __init__(self):
         self.items = []  # (öncelik, sıra numarası, eleman)
         self.counter = 0
 
     def enqueue(self, item, priority):
-        """Elemanı verilen öncelikle kuyruğa ekler."""
         self.items.append((priority, self.counter, item))
         self.counter += 1
 
     def dequeue(self):
-        """En düşük öncelikli elemanı (öncelik, eleman) olarak çıkarır."""
         if self.is_empty():
             raise IndexError("Öncelik kuyruğu boş!")
 
@@ -105,12 +82,6 @@ class PriorityQueue:
         return priority, item
 
     def remove(self, item):
-        """Kuyrukta bekleyen ilk eşleşen elemanı kaldırır.
-
-        UCS, bir düğüme daha düşük maliyetli yeni bir yol bulduğunda eski
-        öncelik kaydını kaldırmak için bu metodu kullanır.
-        Eleman bulunursa True, bulunamazsa False döndürür.
-        """
         for index, (_, _, queued_item) in enumerate(self.items):
             if queued_item == item:
                 self.items.pop(index)
@@ -118,11 +89,9 @@ class PriorityQueue:
         return False
 
     def is_empty(self):
-        """Öncelik kuyruğunun boş olup olmadığını döndürür."""
         return len(self.items) == 0
 
     def to_list(self):
-        """Bekleyen elemanları öncelik sırasına göre döndürür."""
         ordered_items = sorted(
             self.items,
             key=lambda entry: (entry[0], entry[1])
@@ -130,15 +99,8 @@ class PriorityQueue:
         return [item for _, _, item in ordered_items]
 
 
-# ORTAK GİRDİ KONTROLÜ
-
-
+# Aramadan önce grafın düğüm ve kenar bilgilerini doğrular.
 def _validate_search_input(graph, start, goal):
-    """Ortak graf sözleşmesini ve başlangıç/hedef düğümlerini doğrular.
-
-    Hastane grafı sözleşmesi tüm kenar maliyetlerinin pozitif sayısal
-    değerler olmasını ve her komşu düğümün graf içinde tanımlı olmasını ister.
-    """
 
     if not isinstance(graph, Mapping):
         raise ValueError(
@@ -186,11 +148,8 @@ def _validate_search_input(graph, start, goal):
                 )
 
 
-# YARDIMCI FONKSİYONLAR
-
-
+# Ebeveyn kayıtlarından başlangıç-hedef yolunu oluşturur.
 def _reconstruct_path(parent, start, goal):
-    """Ebeveyn sözlüğünden başlangıç-hedef yolunu oluşturur."""
 
     path = [goal]
     current = goal
@@ -209,8 +168,8 @@ def _reconstruct_path(parent, start, goal):
     return path
 
 
+# Bulunan yolun toplam kenar maliyetini hesaplar.
 def _calculate_path_cost(graph, path):
-    """Bulunan yol üzerindeki bağlantı maliyetlerini toplar."""
 
     return sum(
         graph[path[index]][path[index + 1]]
@@ -218,25 +177,17 @@ def _calculate_path_cost(graph, path):
     )
 
 
-
-# BFS - BREADTH FIRST SEARCH
-
+# BFS - Genişlik Öncelikli Arama
 
 def bfs(graph, start, goal):
-    """Genişlik Öncelikli Arama.
-
-    BFS, kenar maliyetlerinden bağımsız olarak en az sayıda bağlantı içeren
-    yolu bulur. Komşular alfabetik sırayla incelenerek sonuç tekrarlanabilir
-    hâle getirilir.
-    """
 
     _validate_search_input(graph, start, goal)
     start_time = perf_counter()
 
     open_list = Queue()
     closed_list = []
-    visited = {start}
-    parent = {}
+    visited = {start}  # Aynı düğümün tekrar kuyruğa eklenmesini önler.
+    parent = {}  # Bulunan yolun geriye doğru kurulmasını sağlar.
 
     open_list.enqueue(start)
 
@@ -283,19 +234,9 @@ def bfs(graph, start, goal):
     }
 
 
-
-# DFS - DEPTH FIRST SEARCH
-
+# DFS - Derinlik Öncelikli Arama
 
 def dfs(graph, start, goal):
-    """Derinlik Öncelikli Arama.
-
-    Yığında düğümle birlikte o düğümün komşu yineleyicisi tutulur.
-    Böylece algoritma bir düğümün ilk komşusunu derinlemesine izler.
-
-    Kardeş düğümler önceden ziyaret edilmiş işaretlenmediği için çapraz
-    bağlantılar doğru DFS dolaşımını engellemez.
-    """
 
     _validate_search_input(graph, start, goal)
     start_time = perf_counter()
@@ -304,7 +245,6 @@ def dfs(graph, start, goal):
     closed_list = [start]
     visited = {start}
     parent = {}
-
     expanded_nodes = 0
     found = start == goal
 
@@ -316,6 +256,7 @@ def dfs(graph, start, goal):
 
     while not open_list.is_empty() and not found:
 
+        # Komşular tek tek incelenerek arama derinlemesine sürdürülür.
         current, neighbor_iterator = open_list.peek()
 
         try:
@@ -366,19 +307,9 @@ def dfs(graph, start, goal):
     }
 
 
-
-# UCS - UNIFORM COST SEARCH
-
+# UCS - Eşit Maliyetli Arama
 
 def ucs(graph, start, goal):
-    """Eşit Maliyetli Arama (Uniform Cost Search).
-
-    Pozitif kenar maliyetleri altında toplam yol maliyetini en aza indirir.
-
-    Aynı düğüme daha düşük maliyetli yol bulunduğunda önceki OPEN kaydı
-    kuyruktan kaldırılır. Böylece OPEN listesinde yinelenen veya eski
-    maliyetli kayıt kalmaz.
-    """
 
     _validate_search_input(graph, start, goal)
     start_time = perf_counter()
@@ -386,10 +317,10 @@ def ucs(graph, start, goal):
     open_list = PriorityQueue()
     closed_list = []
     closed_set = set()
-
     parent = {}
-    best_cost = {start: 0}
-    open_cost = {start: 0}
+
+    best_cost = {start: 0}  # Her düğüme bulunan en düşük maliyet.
+    open_cost = {start: 0}  # OPEN listesindeki güncel maliyetler.
 
     open_list.enqueue(start, 0)
 
@@ -400,7 +331,7 @@ def ucs(graph, start, goal):
 
         current_cost, current = open_list.dequeue()
 
-        # Yalnızca OPEN sözlüğündeki güncel kayıt işlenir.
+        # Yalnızca OPEN listesindeki güncel maliyet kaydını işler.
         if open_cost.get(current) != current_cost:
             continue
 
@@ -427,14 +358,13 @@ def ucs(graph, start, goal):
 
             if new_cost < best_cost.get(neighbor, float("inf")):
 
-                # Aynı düğüm daha önce OPEN içindeyse eski kaydı sil.
+                # Daha ucuz yol bulunduğunda eski OPEN kaydını kaldırır.
                 if neighbor in open_cost:
                     open_list.remove(neighbor)
 
                 best_cost[neighbor] = new_cost
                 open_cost[neighbor] = new_cost
                 parent[neighbor] = current
-
                 open_list.enqueue(neighbor, new_cost)
 
     path = _reconstruct_path(parent, start, goal) if found else []
