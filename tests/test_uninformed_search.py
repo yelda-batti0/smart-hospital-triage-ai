@@ -1,4 +1,3 @@
-
 import pytest
 
 from src.search.uninformed_search import (
@@ -17,16 +16,16 @@ from src.search.hospital_graph import create_scenario
 graph = create_scenario()
 
 
+# Grafın bağımsız bir kopyasını oluşturur.
 def copy_graph(source):
-    """Grafın kopyasını oluşturur."""
     return {
         node: neighbors.copy()
         for node, neighbors in source.items()
     }
 
 
+# Bulunan yolun graf üzerindeki bağlantılara uygunluğunu kontrol eder.
 def assert_valid_path(test_graph, path):
-    """Yoldaki bağlantıların graf içerisinde bulunduğunu kontrol eder."""
     assert path
 
     for current, neighbor in zip(path, path[1:]):
@@ -36,7 +35,7 @@ def assert_valid_path(test_graph, path):
 # BFS testleri
 
 def test_bfs_finds_shortest_path():
-    """BFS'nin en az bağlantı içeren yolu bulduğunu kontrol eder."""
+    # BFS'nin en az bağlantı içeren yolu bulduğunu kontrol eder.
     result = bfs(graph, "ACIL", "LAB")
 
     assert result["found"] is True
@@ -46,7 +45,7 @@ def test_bfs_finds_shortest_path():
 
 
 def test_bfs_start_equals_goal():
-    """Başlangıç ve hedef aynı olduğunda BFS'nin hemen bitmesini kontrol eder."""
+    # Başlangıç ve hedef aynı olduğunda BFS'nin hemen bitmesini kontrol eder.
     result = bfs(graph, "ACIL", "ACIL")
 
     assert result["found"] is True
@@ -56,7 +55,7 @@ def test_bfs_start_equals_goal():
 
 
 def test_bfs_unreachable_goal():
-    """Hedefe ulaşılamadığında BFS'nin yol bulamadığını kontrol eder."""
+    # Hedefe ulaşılamadığında BFS'nin yol bulamadığını kontrol eder.
     blocked_graph = create_scenario(
         blocked_edges=[("K5", "LAB")]
     )
@@ -69,19 +68,28 @@ def test_bfs_unreachable_goal():
 
 
 def test_bfs_invalid_start():
-    """Geçersiz başlangıç düğümünde hata oluştuğunu kontrol eder."""
+    # Geçersiz başlangıç düğümünde hata oluştuğunu kontrol eder.
     with pytest.raises(ValueError, match="Başlangıç"):
         bfs(graph, "OLMAYAN_DUGUM", "LAB")
 
 
 def test_bfs_invalid_goal():
-    """Geçersiz hedef düğümünde hata oluştuğunu kontrol eder."""
+    # Geçersiz hedef düğümünde hata oluştuğunu kontrol eder.
     with pytest.raises(ValueError, match="Hedef"):
         bfs(graph, "ACIL", "OLMAYAN_DUGUM")
 
 
+def test_bfs_does_not_modify_graph():
+    # BFS çalışırken grafın değiştirilmediğini kontrol eder.
+    original_graph = copy_graph(graph)
+
+    bfs(graph, "ACIL", "LAB")
+
+    assert graph == original_graph
+
+
 def test_bfs_tracks_open_closed_and_expanded_nodes():
-    """BFS'nin OPEN, CLOSED ve genişletilen düğümlerini kontrol eder."""
+    # BFS'nin OPEN, CLOSED ve genişletilen düğümlerini kontrol eder.
     result = bfs(graph, "ACIL", "LAB")
 
     assert result["expanded_nodes"] == 8
@@ -103,12 +111,10 @@ def test_bfs_tracks_open_closed_and_expanded_nodes():
     assert result["execution_time"] >= 0
 
 
-
-
 # Queue testleri
 
 def test_queue_fifo():
-    """Kuyruğun ilk giren ilk çıkar mantığıyla çalıştığını kontrol eder."""
+    # Kuyruğun ilk giren ilk çıkar mantığıyla çalıştığını kontrol eder.
     queue = Queue()
 
     queue.enqueue("ACIL")
@@ -119,12 +125,12 @@ def test_queue_fifo():
 
 
 def test_queue_empty():
-    """Yeni oluşturulan kuyruğun boş olduğunu kontrol eder."""
+    # Yeni oluşturulan kuyruğun boş olduğunu kontrol eder.
     assert Queue().is_empty() is True
 
 
 def test_queue_to_list_contains_only_waiting_items():
-    """Kuyruk listesinin yalnızca bekleyen elemanları içerdiğini kontrol eder."""
+    # Kuyruk listesinin yalnızca bekleyen elemanları içerdiğini kontrol eder.
     queue = Queue()
 
     queue.enqueue("K1")
@@ -135,7 +141,7 @@ def test_queue_to_list_contains_only_waiting_items():
 
 
 def test_queue_dequeue_empty():
-    """Boş kuyruktan eleman çıkarıldığında hata oluştuğunu kontrol eder."""
+    # Boş kuyruktan eleman çıkarıldığında hata oluştuğunu kontrol eder.
     with pytest.raises(IndexError, match="Kuyruk boş"):
         Queue().dequeue()
 
@@ -143,7 +149,7 @@ def test_queue_dequeue_empty():
 # Stack testleri
 
 def test_stack_lifo():
-    """Yığının son giren ilk çıkar mantığıyla çalıştığını kontrol eder."""
+    # Yığının son giren ilk çıkar mantığıyla çalıştığını kontrol eder.
     stack = Stack()
 
     stack.push("ACIL")
@@ -156,12 +162,12 @@ def test_stack_lifo():
 
 
 def test_stack_empty():
-    """Yeni oluşturulan yığının boş olduğunu kontrol eder."""
+    # Yeni oluşturulan yığının boş olduğunu kontrol eder.
     assert Stack().is_empty() is True
 
 
 def test_stack_to_list():
-    """Yığındaki elemanların doğru sırada listelendiğini kontrol eder."""
+    # Yığındaki elemanların doğru sırada listelendiğini kontrol eder.
     stack = Stack()
 
     stack.push("K1")
@@ -171,7 +177,7 @@ def test_stack_to_list():
 
 
 def test_stack_peek_does_not_remove_item():
-    """Peek metodunun elemanı çıkarmadan gösterdiğini kontrol eder."""
+    # Peek metodunun elemanı çıkarmadan gösterdiğini kontrol eder.
     stack = Stack()
     stack.push("K1")
 
@@ -180,16 +186,15 @@ def test_stack_peek_does_not_remove_item():
 
 
 def test_stack_pop_empty():
-    """Boş yığından eleman çıkarıldığında hata oluştuğunu kontrol eder."""
+    # Boş yığından eleman çıkarıldığında hata oluştuğunu kontrol eder.
     with pytest.raises(IndexError, match="Yığın boş"):
         Stack().pop()
-
 
 
 # DFS testleri
 
 def test_dfs_finds_path():
-    """DFS'nin başlangıçtan hedefe ulaşan bir yol bulduğunu kontrol eder."""
+    # DFS'nin başlangıçtan hedefe ulaşan bir yol bulduğunu kontrol eder.
     result = dfs(graph, "ACIL", "LAB")
 
     assert result["found"] is True
@@ -200,7 +205,7 @@ def test_dfs_finds_path():
 
 
 def test_dfs_start_equals_goal():
-    """Başlangıç ve hedef aynı olduğunda DFS'nin hemen bitmesini kontrol eder."""
+    # Başlangıç ve hedef aynı olduğunda DFS'nin hemen bitmesini kontrol eder.
     result = dfs(graph, "ACIL", "ACIL")
 
     assert result["found"] is True
@@ -210,7 +215,7 @@ def test_dfs_start_equals_goal():
 
 
 def test_dfs_unreachable_goal():
-    """Hedefe ulaşılamadığında DFS'nin yol bulamadığını kontrol eder."""
+    # Hedefe ulaşılamadığında DFS'nin yol bulamadığını kontrol eder.
     blocked_graph = create_scenario(
         blocked_edges=[("K5", "LAB")]
     )
@@ -223,21 +228,28 @@ def test_dfs_unreachable_goal():
 
 
 def test_dfs_invalid_start():
-    """Geçersiz başlangıç düğümünde hata oluştuğunu kontrol eder."""
+    # Geçersiz başlangıç düğümünde hata oluştuğunu kontrol eder.
     with pytest.raises(ValueError, match="Başlangıç"):
         dfs(graph, "OLMAYAN_DUGUM", "LAB")
 
 
 def test_dfs_invalid_goal():
-    """Geçersiz hedef düğümünde hata oluştuğunu kontrol eder."""
+    # Geçersiz hedef düğümünde hata oluştuğunu kontrol eder.
     with pytest.raises(ValueError, match="Hedef"):
         dfs(graph, "ACIL", "OLMAYAN_DUGUM")
 
 
+def test_dfs_does_not_modify_graph():
+    # DFS çalışırken grafın değiştirilmediğini kontrol eder.
+    original_graph = copy_graph(graph)
+
+    dfs(graph, "ACIL", "LAB")
+
+    assert graph == original_graph
 
 
 def test_dfs_tracks_open_closed_and_expanded_nodes():
-    """DFS'nin OPEN, CLOSED ve genişletilen düğümlerini kontrol eder."""
+    # DFS'nin OPEN, CLOSED ve genişletilen düğümlerini kontrol eder.
     result = dfs(graph, "ACIL", "LAB")
 
     assert result["closed_list"][0] == "ACIL"
@@ -248,7 +260,7 @@ def test_dfs_tracks_open_closed_and_expanded_nodes():
 
 
 def test_dfs_result_contains_common_metrics():
-    """DFS sonuçlarında performans ölçütlerinin bulunduğunu kontrol eder."""
+    # DFS sonuçlarında performans ölçütlerinin bulunduğunu kontrol eder.
     result = dfs(graph, "ACIL", "LAB")
 
     assert result["algorithm"] == "DFS"
@@ -260,7 +272,7 @@ def test_dfs_result_contains_common_metrics():
 # PriorityQueue testleri
 
 def test_priority_queue_order():
-    """Öncelik kuyruğunun maliyet sırasına göre çalıştığını kontrol eder."""
+    # Öncelik kuyruğunun maliyet sırasına göre çalıştığını kontrol eder.
     queue = PriorityQueue()
 
     queue.enqueue("K1", 30)
@@ -273,7 +285,7 @@ def test_priority_queue_order():
 
 
 def test_priority_queue_preserves_insertion_order_for_equal_priorities():
-    """Eşit öncelikli elemanların eklenme sırasını koruduğunu kontrol eder."""
+    # Eşit öncelikli elemanların eklenme sırasını koruduğunu kontrol eder.
     queue = PriorityQueue()
 
     queue.enqueue("K1", 10)
@@ -286,7 +298,7 @@ def test_priority_queue_preserves_insertion_order_for_equal_priorities():
 
 
 def test_priority_queue_remove_pending_item():
-    """Öncelik kuyruğundan bekleyen elemanın kaldırılabildiğini kontrol eder."""
+    # Öncelik kuyruğundan bekleyen elemanın kaldırılabildiğini kontrol eder.
     queue = PriorityQueue()
 
     queue.enqueue("K1", 30)
@@ -298,12 +310,12 @@ def test_priority_queue_remove_pending_item():
 
 
 def test_priority_queue_empty():
-    """Yeni oluşturulan öncelik kuyruğunun boş olduğunu kontrol eder."""
+    # Yeni oluşturulan öncelik kuyruğunun boş olduğunu kontrol eder.
     assert PriorityQueue().is_empty() is True
 
 
 def test_priority_queue_dequeue_empty():
-    """Boş öncelik kuyruğundan eleman çıkarıldığında hata oluştuğunu kontrol eder."""
+    # Boş öncelik kuyruğundan eleman çıkarıldığında hata oluştuğunu kontrol eder.
     with pytest.raises(IndexError, match="Öncelik kuyruğu boş"):
         PriorityQueue().dequeue()
 
@@ -311,7 +323,7 @@ def test_priority_queue_dequeue_empty():
 # UCS testleri
 
 def test_ucs_finds_lowest_cost_path():
-    """UCS'nin toplam maliyeti en düşük olan yolu bulduğunu kontrol eder."""
+    # UCS'nin toplam maliyeti en düşük olan yolu bulduğunu kontrol eder.
     result = ucs(graph, "ACIL", "LAB")
 
     assert result["found"] is True
@@ -323,7 +335,7 @@ def test_ucs_finds_lowest_cost_path():
 
 
 def test_ucs_finds_alternative_route_when_corridor_is_blocked():
-    """Bir bağlantı kapatıldığında UCS'nin alternatif yol bulduğunu kontrol eder."""
+    # Bir bağlantı kapatıldığında UCS'nin alternatif yol bulduğunu kontrol eder.
     blocked_graph = create_scenario(
         blocked_edges=[("K3", "K4")]
     )
@@ -338,7 +350,7 @@ def test_ucs_finds_alternative_route_when_corridor_is_blocked():
 
 
 def test_ucs_start_equals_goal():
-    """Başlangıç ve hedef aynı olduğunda UCS'nin hemen bitmesini kontrol eder."""
+    # Başlangıç ve hedef aynı olduğunda UCS'nin hemen bitmesini kontrol eder.
     result = ucs(graph, "ACIL", "ACIL")
 
     assert result["found"] is True
@@ -348,7 +360,7 @@ def test_ucs_start_equals_goal():
 
 
 def test_ucs_unreachable_goal():
-    """Hedefe ulaşılamadığında UCS'nin yol bulamadığını kontrol eder."""
+    # Hedefe ulaşılamadığında UCS'nin yol bulamadığını kontrol eder.
     blocked_graph = create_scenario(
         blocked_edges=[("K5", "LAB")]
     )
@@ -361,20 +373,28 @@ def test_ucs_unreachable_goal():
 
 
 def test_ucs_invalid_start():
-    """Geçersiz başlangıç düğümünde hata oluştuğunu kontrol eder."""
+    # Geçersiz başlangıç düğümünde hata oluştuğunu kontrol eder.
     with pytest.raises(ValueError, match="Başlangıç"):
         ucs(graph, "OLMAYAN_DUGUM", "LAB")
 
 
 def test_ucs_invalid_goal():
-    """Geçersiz hedef düğümünde hata oluştuğunu kontrol eder."""
+    # Geçersiz hedef düğümünde hata oluştuğunu kontrol eder.
     with pytest.raises(ValueError, match="Hedef"):
         ucs(graph, "ACIL", "OLMAYAN_DUGUM")
 
 
+def test_ucs_does_not_modify_graph():
+    # UCS çalışırken grafın değiştirilmediğini kontrol eder.
+    original_graph = copy_graph(graph)
+
+    ucs(graph, "ACIL", "LAB")
+
+    assert graph == original_graph
+
 
 def test_ucs_open_list_has_no_duplicates_or_closed_nodes():
-    """UCS'nin OPEN ve CLOSED listelerinin tutarlılığını kontrol eder."""
+    # UCS'nin OPEN ve CLOSED listelerinin tutarlılığını kontrol eder.
     result = ucs(graph, "ACIL", "LAB")
 
     assert len(result["open_list"]) == len(set(result["open_list"]))
@@ -382,7 +402,7 @@ def test_ucs_open_list_has_no_duplicates_or_closed_nodes():
 
 
 def test_ucs_rejects_non_positive_edge_costs():
-    """UCS'nin pozitif olmayan kenar maliyetlerini reddettiğini kontrol eder."""
+    # UCS'nin pozitif olmayan kenar maliyetlerini reddettiğini kontrol eder.
     negative_graph = {
         "A": {"B": -1},
         "B": {"A": -1},
@@ -401,7 +421,7 @@ def test_ucs_rejects_non_positive_edge_costs():
 
 
 def test_ucs_rejects_unknown_neighbor():
-    """Graf içinde tanımlanmayan komşunun reddedildiğini kontrol eder."""
+    # Graf içinde tanımlanmayan komşunun reddedildiğini kontrol eder.
     invalid_graph = {
         "A": {"B": 5}
     }
@@ -411,7 +431,7 @@ def test_ucs_rejects_unknown_neighbor():
 
 
 def test_ucs_result_contains_common_metrics():
-    """UCS sonuçlarında performans ölçütlerinin bulunduğunu kontrol eder."""
+    # UCS sonuçlarında performans ölçütlerinin bulunduğunu kontrol eder.
     result = ucs(graph, "ACIL", "LAB")
 
     assert result["algorithm"] == "UCS"
