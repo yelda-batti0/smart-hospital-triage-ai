@@ -1,12 +1,14 @@
 """Sekme 1: Hasta Girişi ve Kural Karar ekranı.
 
-Akış:
+Akış (hepsi gerçek modüllerdir, sahte veri yoktur):
     1. Kullanıcı formu doldurur.
     2. Form değerlerinden PatientData oluşturulur (doğrulamayı PatientData yapar).
-    3. patient_to_facts ile olgular çıkarılır.
-    4. Çıkarım zinciri (şimdilik SAHTE) uygulanabilir kural kimliklerini verir.
-    5. Bu kimliklere ait gerçek kurallar get_rules ile alınır.
-    6. Gerçek resolve_conflicts, adaylar arasından kararı seçer.
+    3. patient_to_facts ile başlangıç olguları çıkarılır.
+    4. get_rules ile kurallar alınır, separate_rules ara ve nihai kurallara ayırır.
+    5. forward_chaining ara olguları üretir (ileri zincirleme).
+    6. evaluate_final_rules nihai karar adaylarını bulur ve resolve_conflicts
+       ile çakışmayı çözer.
+    7. explain_inference ve explain_rule_dependencies adım adım açıklama üretir.
 
 Boş bırakılan alan "bilinmiyor" demektir ve PatientData'ya None olarak gider.
 Bu ekran tıbbi karar üretmez; yalnızca eğitim simülasyonudur.
@@ -17,8 +19,8 @@ from tkinter import ttk
 
 from src.rules.patient_model import PatientData, patient_to_facts
 from src.rules.knowledge_base import get_rules
-from src.rules.conflict_resolution import resolve_conflicts
-from src.gui.sahte_moduller import cikarim_zinciri_calistir
+from src.rules.inference_engine import separate_rules, forward_chaining, evaluate_final_rules
+from src.rules.explanation import explain_inference, explain_rule_dependencies
 from src.gui.yazi_yardimci import sozlugu_yaziya_cevir, metin_kutusuna_yaz
 from src.gui.ortak_durum import hasta_bilgisini_kaydet, hasta_bilgisini_sil
 
@@ -104,44 +106,35 @@ def hasta_olustur():
     return hasta
 
 
-def rapor_olustur(olgular, zincir, adaylar, karar):
-    """Ekranda gösterilecek sonuç yazısını hazırlar."""
+def rapor_olustur(olgular, zincir, nihai):
+    """Ekranda gösterilecek sonuç yazısını hazırlar.
+
+    olgular: patient_to_facts çıktısı (başlangıç olguları).
+    zincir: forward_chaining çıktısı (facts, fired_rule_ids, trace).
+    nihai: evaluate_final_rules çıktısı (candidates, decision, final_trace).
+    """
+    karar = nihai["decision"]
     satirlar = []
 
     satirlar.append("=== HASTA OLGULARI (patient_to_facts) ===")
     satirlar.append(sozlugu_yaziya_cevir(olgular))
 
+    # Başlangıçta olmayıp zincirleme sırasında eklenen olgular ara olgudur.
     satirlar.append("")
-    satirlar.append("=== ÇIKARIM ZİNCİRİ ===")
-    satirlar.append("(ÖRNEK VERİ: Çıkarım zinciri modülü henüz bağlı değil,")
-    satirlar.append(" aşağıdaki adımlar hastanın girdisine göre hesaplanmadı.)")
-    satirlar.append(sozlugu_yaziya_cevir(zincir["adimlar"]))
+    satirlar.append("=== ÜRETİLEN ARA OLGULAR (ileri zincirleme) ===")
+    ara_olgu_var = False
+    for olgu_adi in zincir["facts"]:
+        if olgu_adi not in olgular:
+            ara_olgu_var = True
+            satirlar.append("  " + olgu_adi + ": " + str(zincir["facts"][olgu_adi]))
+    if not ara_olgu_var:
+        satirlar.append("  Hiçbir ara olgu üretilmedi.")
 
+    # Adım adım açıklamayı Rol 8'in explanation modülü hazırlar.
     satirlar.append("")
-    satirlar.append("=== UYGULANABİLİR KURAL ADAYLARI ===")
-    for kural in adaylar:
-        satirlar.append(
-            kural["id"] + " - " + kural["name"] + " (öncelik " + str(kural["priority"]) + ")"
-        )
-
+    satirlar.append(explain_inference(zincir["trace"], nihai))
     satirlar.append("")
-    satirlar.append("=== ÇAKIŞMA ÇÖZÜMÜ (gerçek resolve_conflicts) ===")
-    satirlar.append("Seçilen olgular:")
-    satirlar.append(sozlugu_yaziya_cevir(karar["facts"], 1))
-
-    satirlar.append("Destekleyen kurallar:")
-    satirlar.append(sozlugu_yaziya_cevir(karar["supporting_rules"], 1))
-
-    satirlar.append("Elenen kurallar:")
-    elenen_var = False
-    for olgu_adi in karar["rejected"]:
-        for kural in karar["rejected"][olgu_adi]:
-            elenen_var = True
-            satirlar.append(
-                "  " + olgu_adi + ": " + kural["id"] + " (" + str(kural["conclusion"]["value"]) + ") elendi"
-            )
-    if not elenen_var:
-        satirlar.append("  Elenen kural yok.")
+    satirlar.append(explain_rule_dependencies(zincir["trace"], nihai["final_trace"]))
 
     satirlar.append("")
     satirlar.append("=== SONUÇ ===")
@@ -150,9 +143,8 @@ def rapor_olustur(olgular, zincir, adaylar, karar):
         kazanan = karar["winners"]["decision.review_level"]
         satirlar.append("İnceleme düzeyi: " + KARAR_ADLARI.get(seviye, seviye))
         satirlar.append("Kazanan kural: " + kazanan["id"] + " - " + kazanan["name"])
-        satirlar.append("Açıklama: " + kazanan["explanation"])
     else:
-        satirlar.append("İnceleme düzeyi üretilemedi (karar olgusu yok).")
+        satirlar.append("İnceleme düzeyi üretilemedi: girilen değerlerle hiçbir nihai kural sağlanmadı.")
 
     satirlar.append("")
     satirlar.append("Bu çıktı eğitim simülasyonudur; tıbbi tanı veya tedavi önerisi değildir.")
@@ -165,23 +157,21 @@ def analiz_et():
     try:
         hasta = hasta_olustur()
         olgular = patient_to_facts(hasta)
-        zincir = cikarim_zinciri_calistir(olgular)
 
-        # Zincirin uygulanabilir dediği kuralları gerçek katalogdan seç.
-        adaylar = []
-        for kural in get_rules():
-            if kural["id"] in zincir["uygulanabilir_kural_idleri"]:
-                adaylar.append(kural)
+        # Kuralları ara olgu ve nihai karar kuralları olarak ayır.
+        ara_kurallar, nihai_kurallar = separate_rules(get_rules())
 
-        karar = resolve_conflicts(adaylar)
+        # Önce ara olgular üretilir, sonra nihai karar kuralları değerlendirilir.
+        zincir = forward_chaining(olgular, ara_kurallar)
+        nihai = evaluate_final_rules(zincir["facts"], nihai_kurallar)
     except (TypeError, ValueError) as hata:
         durum_etiketi.config(text="Hata: " + str(hata), foreground="red")
         return
 
     # Diğer sekmelerin (Ajan/PEAS, Bulanık Mantık) kullanması için kaydet.
-    hasta_bilgisini_kaydet(hasta, olgular, karar["facts"])
+    hasta_bilgisini_kaydet(hasta, olgular, nihai["decision"]["facts"])
 
-    yazi = rapor_olustur(olgular, zincir, adaylar, karar)
+    yazi = rapor_olustur(olgular, zincir, nihai)
     metin_kutusuna_yaz(sonuc_kutusu, yazi)
     durum_etiketi.config(
         text="Analiz tamamlandı. Hasta bilgisi Ajan/PEAS ve Bulanık Mantık sekmelerine aktarıldı.",

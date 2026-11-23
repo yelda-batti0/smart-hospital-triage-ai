@@ -9,28 +9,6 @@ Bu dosyadaki hiçbir değer gerçek bir hesaplamanın sonucu değildir.
 """
 
 
-def cikarim_zinciri_calistir(olgular):
-    """Çıkarım zinciri (Rol 8) için sahte sonuç.
-
-    Gerçek halinde: hasta olgularından başlayıp kuralları sırayla çalıştırır,
-    koşulları sağlanan kuralların kimliklerini ve üretilen ara olguları verir.
-    Şimdilik girdiden bağımsız, sabit bir örnek döndürür.
-    """
-    sonuc = {
-        "ornek_veri": True,
-        "girdi_olgulari": dict(olgular),
-        "adimlar": [
-            {"adim": 1, "kural": "R002", "uretilen_olgu": "risk.fever"},
-            {"adim": 2, "kural": "R004", "uretilen_olgu": "risk.fast_heart_rate"},
-            {"adim": 3, "kural": "R012", "uretilen_olgu": "risk.inflammation_marker"},
-            {"adim": 4, "kural": "R014", "uretilen_olgu": "risk.combined_inflammation"},
-            {"adim": 5, "kural": "R017", "uretilen_olgu": "decision.review_level"},
-        ],
-        "uygulanabilir_kural_idleri": ["R002", "R004", "R012", "R014", "R017"],
-    }
-    return sonuc
-
-
 def ajan_peas_calistir(olgular, karar_olgulari):
     """Ajan / PEAS modülü için sahte sonuç.
 
