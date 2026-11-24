@@ -43,9 +43,16 @@ def calculate_heuristic(node, goal, heuristic="manhattan", nodes=default_nodes):
 def _build_path_and_cost(graph, parent, start, goal):
     """Hedeften başlangıca doğru yolu ve gerçek toplam maliyeti oluşturur."""
     path = []
+    seen = set()
     current = goal
 
     while current != start:
+        if current in seen:
+            raise ValueError(f"Ebeveyn zincirinde döngü tespit edildi: {current}")
+        if current not in parent:
+            raise ValueError(f"Ebeveyn zinciri kopuk: '{current}' için üst düğüm bulunamadı.")
+
+        seen.add(current)
         path.append(current)
         current = parent[current]
 
@@ -182,3 +189,8 @@ def a_star(graph, start, goal, heuristic="manhattan", nodes=default_nodes):
         "open_list": open_list.to_list(),
         "closed_list": closed_list,
     }
+
+
+
+
+
