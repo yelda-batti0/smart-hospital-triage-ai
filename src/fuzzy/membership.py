@@ -127,7 +127,7 @@ OUTPUT_VARIABLE: dict = {
         "dusuk": ("trapezoidal", (0.0, 0.0, 18.0, 32.0)),
         "orta": ("triangular", (25.0, 45.0, 62.0)),
         "yuksek": ("triangular", (55.0, 72.0, 86.0)),
-        "kritik": ("trapezoidal", (80.0, 90.0, 100.0, 100.0)),
+        "kritik": ("trapezoidal", (82.0, 92.0, 100.0, 100.0)),
     },
 }
 

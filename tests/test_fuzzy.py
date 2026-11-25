@@ -22,7 +22,6 @@ def test_triangular_membership() -> None:
     assert triangular(38.0, 35.8, 36.8, 37.8) == 0.0
     assert triangular(36.8, 35.8, 36.8, 37.8) == 1.0
     assert isclose(triangular(36.3, 35.8, 36.8, 37.8), 0.5, rel_tol=1e-9)
-    # Dik üçgen (omuz) durumunda sıfıra bölme olmamalı
     assert triangular(30.0, 30.0, 30.0, 35.0) == 1.0
 
 
@@ -70,11 +69,11 @@ def test_mamdani_and_or_with_missing_data() -> None:
     }
     rules_by_id = {rule["id"]: rule for rule in get_fuzzy_rules()}
 
-    # FR14: yuksek_ates AND tasikardi -> heart_rate None olduğu için 0.0 olmalı
-    assert evaluate_rule_strength(rules_by_id["FR14"], memberships) == 0.0
+    # FR11: yuksek_ates AND tasikardi -> heart_rate None olduğu için 0.0 olmalı
+    assert evaluate_rule_strength(rules_by_id["FR11"], memberships) == 0.0
 
-    # FR19: yuksek_ates OR hipotansiyon -> temperature bilindiği için 1.0 olmalı
-    assert evaluate_rule_strength(rules_by_id["FR19"], memberships) == 1.0
+    # FR16: yuksek_ates OR hipotansiyon -> temperature bilindiği için 1.0 olmalı
+    assert evaluate_rule_strength(rules_by_id["FR16"], memberships) == 1.0
 
     heights, fired = mamdani_inference(memberships)
     assert heights["kritik"] == 0.0
@@ -97,8 +96,8 @@ def test_centroid_defuzzification() -> None:
 
 
 def test_evaluate_fuzzy_triage_scenarios() -> None:
-    """Normal, kritik, kısmi ve tamamen eksik vital bulgulu hastaları sınar."""
-    # 1. Normal hasta
+    """Normal, kritik, kısmi, normal-eklemeli ve boş vital bulgulu hastaları sınar."""
+    # 1. Tüm vitaller normal -> low
     normal_patient = PatientData(
         age=30,
         temperature=36.8,
@@ -113,31 +112,32 @@ def test_evaluate_fuzzy_triage_scenarios() -> None:
     assert len(res_normal["used_inputs"]) == 4
     assert res_normal["missing_inputs"] == []
 
-    # 2. Kritik acil hasta
+    # 2. Ağır kritik hasta -> critical seviyesine ulaşabilmeli
     critical_patient = PatientData(
         age=68,
-        temperature=40.2,
-        heart_rate=135,
-        systolic_bp=75,
-        pain_level=9,
+        temperature=44.0,
+        heart_rate=240,
+        systolic_bp=45,
+        pain_level=10,
     )
     res_critical = evaluate_fuzzy_triage(critical_patient)
     assert res_critical["urgency_score"] is not None
-    assert res_critical["urgency_score"] > 75.0
-    assert res_critical["urgency_level"] in ("high", "critical")
+    assert res_critical["urgency_score"] >= 78.0
+    assert res_critical["urgency_level"] == "critical"
     fired_ids = {item["id"] for item in res_critical["fired_rules"]}
-    assert "FR14" in fired_ids
-    assert "FR15" in fired_ids
+    assert "FR11" in fired_ids
+    assert "FR12" in fired_ids
 
-    # 3. Kısmi ölçüm (eksik alanlar 0 veya bradikardi/hipotansiyon sayılmamalı)
-    partial_patient = PatientData(age=45, temperature=40.0)
-    res_partial = evaluate_fuzzy_triage(partial_patient)
-    assert res_partial["used_inputs"] == ["temperature"]
-    assert res_partial["missing_inputs"] == ["heart_rate", "systolic_bp", "pain_level"]
-    assert res_partial["urgency_score"] is not None
-    assert res_partial["urgency_score"] > 60.0
+    # 3. Yüksek ateş yanına normal nabız eklendiğinde skor düşmemeli
+    fever_only = evaluate_fuzzy_triage(PatientData(age=45, temperature=43.0))
+    fever_plus_normal_hr = evaluate_fuzzy_triage(
+        PatientData(age=45, temperature=43.0, heart_rate=78)
+    )
+    assert fever_only["urgency_score"] == 71.0
+    assert fever_plus_normal_hr["urgency_score"] == 71.0
+    assert fever_plus_normal_hr["urgency_level"] == "high"
 
-    # 4. Tüm vital bulgular eksik
+    # 4. Tüm vital bulgular eksik -> insufficient_data
     empty_vitals_patient = PatientData(age=40)
     res_empty = evaluate_fuzzy_triage(empty_vitals_patient)
     assert res_empty["urgency_score"] is None

@@ -63,7 +63,6 @@ def mamdani_inference(
         strength = evaluate_rule_strength(rule, memberships)
         if strength > 0.0:
             consequent = rule["consequent"]
-            # Aynı çıkış kümesini hedefleyen kurallar max operatörüyle birleştirilir
             if strength > aggregated_heights[consequent]:
                 aggregated_heights[consequent] = strength
 
@@ -112,7 +111,6 @@ def centroid_defuzzification(
         if x > x_max:
             x = x_max
 
-        # Her çıkış terimi için kırpma (min) ve tüm terimler arasında birleştirme (max)
         mu_agg = 0.0
         for term_name, alpha in active_terms.items():
             raw_mu = evaluate_term(x, output_terms[term_name])
@@ -135,8 +133,8 @@ def classify_urgency_score(score: float | None) -> str:
         return "insufficient_data"
     if score < 30.0:
         return "low"
-    if score < 58.0:
+    if score < 56.0:
         return "moderate"
-    if score < 82.0:
+    if score < 78.0:
         return "high"
     return "critical"

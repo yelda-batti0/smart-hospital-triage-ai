@@ -10,7 +10,7 @@ algoritmalar harici kütüphane kullanılmadan saf Python 3.11 ile yazılmışt�
 | Dosya | Sorumluluk |
 |---|---|
 | `src/fuzzy/membership.py` | Üçgen/yamuk üyelik fonksiyonları, evren sınırları ve bulanıklaştırma |
-| `src/fuzzy/rules.py` | 20 kurallık Mamdani `IF-THEN` kural tabanı ve yapısal doğrulama |
+| `src/fuzzy/rules.py` | 17 kurallık Mamdani `IF-THEN` kural tabanı ve yapısal doğrulama |
 | `src/fuzzy/inference.py` | Kural ateşleme, Mamdani min-max çıkarımı ve Centroid durulaştırma |
 | `src/fuzzy/controller.py` | `PatientData` entegrasyonu ve eksik girdi yönetimi |
 | `tests/test_fuzzy.py` | Matematiksel doğruluk, sınır değerleri ve eksik veri testleri |
@@ -47,13 +47,15 @@ birebir uyumludur.
 | `heart_rate` | bpm | 20–250 | `bradikardi`: yamuk(20, 20, 50, 62), `normal`: üçgen(55, 78, 105), `tasikardi`: yamuk(95, 115, 250, 250) |
 | `systolic_bp` | mmHg | 40–300 | `hipotansiyon`: yamuk(40, 40, 85, 98), `normal`: üçgen(90, 118, 145), `hipertansiyon`: yamuk(138, 160, 300, 300) |
 | `pain_level` | 0–10 | 0–10 | `hafif`: yamuk(0, 0, 2, 4), `orta`: üçgen(3, 5, 7.5), `siddetli`: yamuk(6.5, 8, 10, 10) |
-| `urgency` *(Çıkış)* | Puan | 0–100 | `dusuk`: yamuk(0, 0, 18, 32), `orta`: üçgen(25, 45, 62), `yuksek`: üçgen(55, 72, 86), `kritik`: yamuk(80, 90, 100, 100) |
+| `urgency` *(Çıkış)* | Puan | 0–100 | `dusuk`: yamuk(0, 0, 18, 32), `orta`: üçgen(25, 45, 62), `yuksek`: üçgen(55, 72, 86), `kritik`: yamuk(82, 92, 100, 100) |
 
 ## 4. Mamdani Çıkarımı ve Centroid Durulaştırma
 
 1. **Kural Ateşleme:** `AND` kurallarında koşulların minimumu ($\min$), `OR`
    kurallarında bilinen koşulların maksimumu ($\max$) ateşleme gücü ($\alpha_i$)
-   olarak hesaplanır.
+   olarak hesaplanır. Tekil normal bulgular düşük aciliyet üretmez; `dusuk`
+   çıkışı yalnızca dört vital bulgunun birlikte normal olması (`FR01`) durumunda
+   ateşlenir.
 2. **Kırpma ve Birleştirme (Min-Max):** Her aktif kuralın çıkış üyelik fonksiyonu
    $\alpha_i$ seviyesinden kırpılır ($\min(\alpha_i, \mu_{\text{çıkış}}(x))$) ve
    tüm kuralların çıktıları maksimum operatörüyle tek bir çıkış zarfında

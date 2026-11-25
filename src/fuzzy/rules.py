@@ -10,20 +10,26 @@ from src.fuzzy.membership import INPUT_VARIABLES, OUTPUT_VARIABLE
 
 
 # Her kural:
-# - id: Benzersiz kural kodu (FR01 - FR20)
+# - id: Benzersiz kural kodu (FR01 - FR17)
 # - description: Sözlü savunma ve GUI gösterimi için Türkçe kural açıklaması
 # - operator: Koşul birleştirme işleci ("AND" -> min, "OR" -> max)
 # - conditions: (degisken_adi, dilsel_terim) demetlerinden oluşan liste
 # - consequent: Çıkış değişkeni (urgency) dilsel terimi
 FUZZY_RULES: list[dict] = [
-    # --- Tekil Parametre Kuralları (Kısmi / eksik ölçüm durumlarında da çalışır) ---
+    # --- Düşük Aciliyet Kuralı (Tüm vitallerin birlikte normal olmasını gerektirir) ---
     {
         "id": "FR01",
-        "description": "EĞER vücut sıcaklığı normal İSE aciliyet düşüktür",
+        "description": "EĞER sıcaklık normal VE nabız normal VE tansiyon normal VE ağrı hafif İSE aciliyet düşüktür",
         "operator": "AND",
-        "conditions": [("temperature", "normal")],
+        "conditions": [
+            ("temperature", "normal"),
+            ("heart_rate", "normal"),
+            ("systolic_bp", "normal"),
+            ("pain_level", "hafif"),
+        ],
         "consequent": "dusuk",
     },
+    # --- Tekil Anormal Parametre Kuralları (Kısmi ölçümlerde de çalışır) ---
     {
         "id": "FR02",
         "description": "EĞER hafif ateş varsa İSE aciliyet ortadır",
@@ -47,62 +53,41 @@ FUZZY_RULES: list[dict] = [
     },
     {
         "id": "FR05",
-        "description": "EĞER nabız normal İSE aciliyet düşüktür",
-        "operator": "AND",
-        "conditions": [("heart_rate", "normal")],
-        "consequent": "dusuk",
-    },
-    {
-        "id": "FR06",
         "description": "EĞER taşikardi varsa İSE aciliyet yüksektir",
         "operator": "AND",
         "conditions": [("heart_rate", "tasikardi")],
         "consequent": "yuksek",
     },
     {
-        "id": "FR07",
+        "id": "FR06",
         "description": "EĞER bradikardi varsa İSE aciliyet yüksektir",
         "operator": "AND",
         "conditions": [("heart_rate", "bradikardi")],
         "consequent": "yuksek",
     },
     {
-        "id": "FR08",
-        "description": "EĞER sistolik tansiyon normal İSE aciliyet düşüktür",
-        "operator": "AND",
-        "conditions": [("systolic_bp", "normal")],
-        "consequent": "dusuk",
-    },
-    {
-        "id": "FR09",
+        "id": "FR07",
         "description": "EĞER hipotansiyon varsa İSE aciliyet yüksektir",
         "operator": "AND",
         "conditions": [("systolic_bp", "hipotansiyon")],
         "consequent": "yuksek",
     },
     {
-        "id": "FR10",
+        "id": "FR08",
         "description": "EĞER hipertansiyon varsa İSE aciliyet yüksektir",
         "operator": "AND",
         "conditions": [("systolic_bp", "hipertansiyon")],
         "consequent": "yuksek",
     },
     {
-        "id": "FR11",
-        "description": "EĞER ağrı seviyesi hafif İSE aciliyet düşüktür",
-        "operator": "AND",
-        "conditions": [("pain_level", "hafif")],
-        "consequent": "dusuk",
-    },
-    {
-        "id": "FR12",
+        "id": "FR09",
         "description": "EĞER ağrı seviyesi orta İSE aciliyet ortadır",
         "operator": "AND",
         "conditions": [("pain_level", "orta")],
         "consequent": "orta",
     },
     {
-        "id": "FR13",
+        "id": "FR10",
         "description": "EĞER ağrı seviyesi şiddetli İSE aciliyet yüksektir",
         "operator": "AND",
         "conditions": [("pain_level", "siddetli")],
@@ -110,7 +95,7 @@ FUZZY_RULES: list[dict] = [
     },
     # --- Birleşik AND Kuralları (Mamdani min operatörü) ---
     {
-        "id": "FR14",
+        "id": "FR11",
         "description": "EĞER yüksek ateş VE taşikardi birlikteyse İSE aciliyet kritiktir",
         "operator": "AND",
         "conditions": [
@@ -120,7 +105,7 @@ FUZZY_RULES: list[dict] = [
         "consequent": "kritik",
     },
     {
-        "id": "FR15",
+        "id": "FR12",
         "description": "EĞER hipotansiyon VE taşikardi birlikteyse İSE aciliyet kritiktir",
         "operator": "AND",
         "conditions": [
@@ -130,7 +115,7 @@ FUZZY_RULES: list[dict] = [
         "consequent": "kritik",
     },
     {
-        "id": "FR16",
+        "id": "FR13",
         "description": "EĞER hipertansiyon VE şiddetli ağrı birlikteyse İSE aciliyet kritiktir",
         "operator": "AND",
         "conditions": [
@@ -140,7 +125,7 @@ FUZZY_RULES: list[dict] = [
         "consequent": "kritik",
     },
     {
-        "id": "FR17",
+        "id": "FR14",
         "description": "EĞER hipotermi VE bradikardi birlikteyse İSE aciliyet kritiktir",
         "operator": "AND",
         "conditions": [
@@ -150,7 +135,7 @@ FUZZY_RULES: list[dict] = [
         "consequent": "kritik",
     },
     {
-        "id": "FR18",
+        "id": "FR15",
         "description": "EĞER hafif ateş VE orta ağrı birlikteyse İSE aciliyet ortadır",
         "operator": "AND",
         "conditions": [
@@ -161,7 +146,7 @@ FUZZY_RULES: list[dict] = [
     },
     # --- Birleşik OR Kuralları (Mamdani max operatörü) ---
     {
-        "id": "FR19",
+        "id": "FR16",
         "description": "EĞER yüksek ateş VEYA hipotansiyon varsa İSE aciliyet yüksektir",
         "operator": "OR",
         "conditions": [
@@ -171,7 +156,7 @@ FUZZY_RULES: list[dict] = [
         "consequent": "yuksek",
     },
     {
-        "id": "FR20",
+        "id": "FR17",
         "description": "EĞER şiddetli ağrı VEYA taşikardi varsa İSE aciliyet yüksektir",
         "operator": "OR",
         "conditions": [
