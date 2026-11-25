@@ -30,6 +30,8 @@ def compare_algorithms(state, depth_limit):
         "cutoffs": alpha_beta_result["cutoffs"],
         "savings_percent": round(savings_percent, 2),
     }
+
+
 def _build_state(remaining_beds, emergency, planned):
     return {
         "remaining_beds": remaining_beds,
