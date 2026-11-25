@@ -422,18 +422,18 @@ ihtiyaçları örnek oyun verisidir; gerçek tıbbi karar ölçütü değildir.*
 
 | Dosya | Sorumlu | İçerik |
 |---|---|---|
-| src/adversarial/resource_game.py | Rol 5 | Durum, hamleler, geçiş, bitiş testi |
-| src/adversarial/minimax.py | Rol 5 | minimax_search |
-| src/adversarial/evaluation.py | Rol 6 | evaluate (statik değerlendirme) |
-| src/adversarial/alpha_beta.py | Rol 6 | alpha_beta_search |
-| src/adversarial/comparison.py | Rol 6 | compare_algorithms, senaryo tablosu |
+| `src/adversarial/resource_game.py` | Rol 5 | Durum, hamleler, geçiş, bitiş testi |
+| `src/adversarial/minimax.py` | Rol 5 | `minimax_search` |
+| `src/adversarial/evaluation.py` | Rol 6 | `evaluate` (statik değerlendirme) |
+| `src/adversarial/alpha_beta.py` | Rol 6 | `alpha_beta_search` |
+| `src/adversarial/comparison.py` | Rol 6 | `compare_algorithms`, senaryo tablosu |
 
 ### 6.1. Durum
 
-- *Karar:* Durum bir dicttir. Hastalar {"id": str, "score": int, "beds": int}
-  biçimindedir; beds 1 veya 2'dir.
+- **Karar:** Durum bir `dict`tir. Hastalar `{"id": str, "score": int, "beds": int}`
+  biçimindedir; `beds` 1 veya 2'dir.
 
-python
+```python
 {
     "remaining_beds": 4,
     "emergency_patients": [{"id": "A1", "score": 90, "beds": 2}, ...],  # MAX, seçilmemiş
@@ -442,67 +442,67 @@ python
     "allocated_planned": [],     # MIN'in seçtiği hastalar
     "current_player": "MAX",     # "MAX" veya "MIN"; MAX başlar
 }
+```
 
-
-- Örnek başlangıç durumu create_initial_state() ile her çağrıda yeniden oluşturulur.
-- Hiçbir fonksiyon kendisine verilen durumu değiştirmez; yeni durum deepcopy ile üretilir.
+- Örnek başlangıç durumu `create_initial_state()` ile her çağrıda yeniden oluşturulur.
+- Hiçbir fonksiyon kendisine verilen durumu değiştirmez; yeni durum `deepcopy` ile üretilir.
 
 ### 6.2. Hamleler ve bitiş
 
-- *Karar:* Hamle, hasta kimliğidir ("A2", "P1"). Yasal hamleler, sırası gelen
-  oyuncunun seçilmemiş ve beds <= remaining_beds olan hastalarıdır; kimlik sırasıyla
+- **Karar:** Hamle, hasta kimliğidir (`"A2"`, `"P1"`). Yasal hamleler, sırası gelen
+  oyuncunun seçilmemiş ve `beds <= remaining_beds` olan hastalarıdır; kimlik sırasıyla
   döner.
-- Seçilen hasta tahsis listesine taşınır, beds kalan yataktan düşülür, sıra rakibe geçer.
-- Sırası gelen oyuncunun yasal hamlesi yoksa ama rakibinin varsa tek hamle "PAS"'tır;
+- Seçilen hasta tahsis listesine taşınır, `beds` kalan yataktan düşülür, sıra rakibe geçer.
+- Sırası gelen oyuncunun yasal hamlesi yoksa ama rakibinin varsa tek hamle `"PAS"`'tır;
   yalnızca sıra değişir.
 - İki oyuncunun da yasal hamlesi yoksa oyun biter.
-- Yasal olmayan hamle ValueError üretir.
-- Fonksiyonlar: get_legal_moves(state) -> list[str],
-  apply_move(state, move) -> dict, is_terminal(state) -> bool.
+- Yasal olmayan hamle `ValueError` üretir.
+- Fonksiyonlar: `get_legal_moves(state) -> list[str]`,
+  `apply_move(state, move) -> dict`, `is_terminal(state) -> bool`.
 
 ### 6.3. Statik değerlendirme
 
-- *Karar:* evaluate(state) -> int
+- **Karar:** `evaluate(state) -> int`
 
-  E(s) = Σ score(allocated_emergency) − Σ score(allocated_planned)
+  `E(s) = Σ score(allocated_emergency) − Σ score(allocated_planned)`
 
   Pozitif değer MAX, negatif değer MIN lehinedir. Oyun sonunda ve derinlik sınırında
   aynı fonksiyon kullanılır; Minimax ve Alfa-Beta bu fonksiyonu ortak çağırır.
 
 ### 6.4. Arama kuralları (Minimax ve Alfa-Beta ortak)
 
-- depth_limit, ileriye bakılan hamle (ply) sayısıdır; "PAS" da 1 hamledir.
-  Tamsayı olmayan değer TypeError, negatif değer ValueError üretir.
-- Kalan derinlik 0 veya durum bitmişse evaluate(state) döner.
-- Çocuklar get_legal_moves sırasıyla denenir. En iyi hamle yalnızca kesin daha iyi
+- `depth_limit`, ileriye bakılan hamle (ply) sayısıdır; `"PAS"` da 1 hamledir.
+  Tamsayı olmayan değer `TypeError`, negatif değer `ValueError` üretir.
+- Kalan derinlik 0 veya durum bitmişse `evaluate(state)` döner.
+- Çocuklar `get_legal_moves` sırasıyla denenir. En iyi hamle yalnızca kesin daha iyi
   değerde değişir; eşitlikte ilk bulunan hamle korunur.
-- Özyinelemeli fonksiyonun her çağrısı (kök ve "PAS" durumları dahil) 1 ziyaret
+- Özyinelemeli fonksiyonun her çağrısı (kök ve `"PAS"` durumları dahil) 1 ziyaret
   edilen düğümdür.
-- Alfa-Beta'da alpha >= beta olduğunda kalan çocuklar denenmez ve cutoffs 1 artar.
+- Alfa-Beta'da `alpha >= beta` olduğunda kalan çocuklar denenmez ve `cutoffs` 1 artar.
 
 ### 6.5. Sonuç formatı
 
-- minimax_search(state, depth_limit) ve alpha_beta_search(state, depth_limit):
+- `minimax_search(state, depth_limit)` ve `alpha_beta_search(state, depth_limit)`:
 
 | Anahtar | Anlam |
 |---|---|
-| algorithm | "Minimax" veya "Alpha-Beta" |
-| best_move | Kökte seçilen hamle; kök bitiş durumuysa veya derinlik 0 ise None |
-| value | Kökün değeri |
-| visited_nodes | Ziyaret edilen düğüm sayısı |
-| execution_time | Saniye (perf_counter) |
-| depth_limit | Kullanılan derinlik |
-| cutoffs | Yalnız Alfa-Beta: budama sayısı |
+| `algorithm` | `"Minimax"` veya `"Alpha-Beta"` |
+| `best_move` | Kökte seçilen hamle; kök bitiş durumuysa veya derinlik 0 ise `None` |
+| `value` | Kökün değeri |
+| `visited_nodes` | Ziyaret edilen düğüm sayısı |
+| `execution_time` | Saniye (`perf_counter`) |
+| `depth_limit` | Kullanılan derinlik |
+| `cutoffs` | Yalnız Alfa-Beta: budama sayısı |
 
-- compare_algorithms(state, depth_limit) iki algoritmayı aynı durum ve derinlikle
-  çalıştırır; minimax, alpha_beta, same_decision, pruned_nodes
-  (Minimax düğüm − Alfa-Beta düğüm), cutoffs ve savings_percent döndürür.
+- `compare_algorithms(state, depth_limit)` iki algoritmayı aynı durum ve derinlikle
+  çalıştırır; `minimax`, `alpha_beta`, `same_decision`, `pruned_nodes`
+  (Minimax düğüm − Alfa-Beta düğüm), `cutoffs` ve `savings_percent` döndürür.
 - GUI'deki Türkçe anahtarlara eşleme Rol 10 tarafından yapılır.
-- Not: Minimax ve Alfa-Beta *aynı oyun ağacı* üzerinde karşılaştırılır.
+- Not: Minimax ve Alfa-Beta **aynı oyun ağacı** üzerinde karşılaştırılır.
 
 ### 6.6. Kontrol sonuçları
 
-Senaryo tablosu: python -m src.adversarial.comparison
+Senaryo tablosu: `python -m src.adversarial.comparison`
 
 | Senaryo | Derinlik | Hamle | Minimax düğüm | Alfa-Beta düğüm | Budanan | Tasarruf |
 |---|---:|---|---:|---:|---:|---:|
@@ -511,6 +511,7 @@ Senaryo tablosu: python -m src.adversarial.comparison
 | Büyük (8 yatak, 5+5) | tam | A1 | 4395 | 404 | 3991 | %90.81 |
 
 Bütün senaryolarda iki algoritma aynı hamleyi ve değeri bulur.
+
 
 ## 7. Demo akışı (Rol 1 + Rol 10)
 Hasta gelir → bulanık triyaj (aciliyet) → kural motoru (ön tanı + açıklama) → kaynak paylaşımı (Minimax/Alfa-Beta) → rota (arama).
