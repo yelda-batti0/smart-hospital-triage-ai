@@ -33,18 +33,6 @@ def ajan_peas_calistir(olgular, karar_olgulari):
     return sonuc
 
 
-def minimax_calistir():
-    """Minimax / Alfa-Beta modülü için sahte sonuç."""
-    sonuc = {
-        "ornek_veri": True,
-        "oyun": "Kaynak paylaşımı (örnek)",
-        "minimax": {"en_iyi_hamle": "A2", "deger": 5, "gezilen_dugum": 25},
-        "alfa_beta": {"en_iyi_hamle": "A2", "deger": 5, "gezilen_dugum": 11},
-        "kesilen_dal_sayisi": 14,
-    }
-    return sonuc
-
-
 def bulanik_mantik_calistir(olgular, karar_olgulari):
     """Bulanık mantık modülü için sahte sonuç.
 

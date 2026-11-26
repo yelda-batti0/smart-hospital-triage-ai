@@ -1,17 +1,41 @@
-"""GUI entegrasyon testleri (Rol 10): ortak durum, form doğrulama ve çıkarım çıktıları.
+"""GUI entegrasyon testleri (Rol 10): ortak durum, form doğrulama, çıkarım çıktıları,
+Minimax / Alfa-Beta sekmesi ve bilgili arama (Greedy, A*).
 
 Yalnızca standart unittest kullanır. Form testleri gerçek bir Tk penceresi
 gerekir (gizli açılır); ekran yoksa bu sınıf atlanır.
 Çıkarım çıktıları gerçek Rol 8 motorundan (src/rules/inference_engine.py) gelir.
 """
 
-import tkinter as tk
+import time
 import unittest
-from tkinter import ttk
 
+try:
+    import tkinter as tk
+    from tkinter import ttk
+except ImportError as hata:  # tkinter kurulu degilse bu dosyanin tamami atlanir
+    raise unittest.SkipTest("tkinter kurulu degil: " + str(hata))
+
+from src.adversarial.comparison import compare_algorithms, get_scenarios
 from src.gui import ortak_durum as ortak
 from src.gui import hasta_girisi_sekmesi as sekme
+from src.gui import diger_sekmeler as diger
+from src.gui import arama_sekmesi as arama
+from src.gui import sahte_moduller
 from src.rules.patient_model import PatientData
+from src.search import hospital_graph
+
+
+def tk_penceresi_ac():
+    """Tk penceresini açar. Tk bazen tcl dosyasını geçici olarak okuyamadığı için
+    3 kez dener; yine olmazsa (ekran yok gibi) testi atlar."""
+    son_hata = None
+    for _ in range(3):
+        try:
+            return tk.Tk()
+        except tk.TclError as hata:
+            son_hata = hata
+            time.sleep(0.3)
+    raise unittest.SkipTest("Tk penceresi açılamadı (ekran yok): " + str(son_hata)[:80])
 
 
 class OrtakDurumTesti(unittest.TestCase):
@@ -111,10 +135,7 @@ class FormTesti(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        try:
-            cls.pencere = tk.Tk()
-        except tk.TclError:
-            raise unittest.SkipTest("Tk penceresi açılamadı (ekran yok).")
+        cls.pencere = tk_penceresi_ac()
         cls.pencere.withdraw()
         cls.notebook = ttk.Notebook(cls.pencere)
         sekme.hasta_girisi_sekmesi_olustur(cls.notebook)
@@ -396,6 +417,199 @@ class FormTesti(unittest.TestCase):
         sekme.analiz_et()
 
         self.assertEqual(str(sekme.sonuc_kutusu.cget("state")), "disabled")
+
+
+class MinimaxSekmesiTesti(unittest.TestCase):
+    """Minimax / Alfa-Beta sekmesi: gerçek src/adversarial/ modülünün çıktıları."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.pencere = tk_penceresi_ac()
+        cls.pencere.withdraw()
+        cls.notebook = ttk.Notebook(cls.pencere)
+        diger.minimax_sekmesi_olustur(cls.notebook)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.pencere.destroy()
+
+    def calistir(self, senaryo, derinlik):
+        """Kutuları seçip düğmenin fonksiyonunu çalıştırır, ekrandaki yazıyı döndürür."""
+        diger.minimax_kutulari["senaryo"].set(senaryo)
+        diger.minimax_kutulari["derinlik"].set(derinlik)
+        diger.minimax_karsilastir()
+        return diger.minimax_sonuc_kutusu.get("1.0", "end")
+
+    def test_sahte_minimax_fonksiyonu_kaldirildi(self):
+        self.assertFalse(hasattr(sahte_moduller, "minimax_calistir"))
+
+    def test_senaryo_kutusu_gercek_senaryolari_listeler(self):
+        self.assertEqual(
+            list(diger.minimax_kutulari["senaryo"]["values"]),
+            list(get_scenarios()),
+        )
+
+    def test_sonuc_gercek_karsilastirma_ile_ayni(self):
+        senaryo = "Örnek (4 yatak, 3+3 hasta)"
+        gercek = compare_algorithms(get_scenarios()[senaryo], 20)
+
+        sonuc = diger.minimax_sonucu_olustur(senaryo, 20)
+
+        self.assertEqual(sonuc["senaryo"], senaryo)
+        self.assertEqual(sonuc["derinlik_siniri"], 20)
+        self.assertEqual(sonuc["minimax"]["en_iyi_hamle"], gercek["minimax"]["best_move"])
+        self.assertEqual(sonuc["minimax"]["deger"], gercek["minimax"]["value"])
+        self.assertEqual(sonuc["minimax"]["gezilen_dugum"], gercek["minimax"]["visited_nodes"])
+        self.assertEqual(sonuc["alfa_beta"]["gezilen_dugum"], gercek["alpha_beta"]["visited_nodes"])
+        self.assertEqual(sonuc["alfa_beta"]["kesme_sayisi"], gercek["cutoffs"])
+        self.assertEqual(sonuc["budanan_dugum"], gercek["pruned_nodes"])
+        self.assertEqual(sonuc["tasarruf_yuzde"], gercek["savings_percent"])
+
+    def test_alfa_beta_ayni_karari_daha_az_dugumle_verir(self):
+        for senaryo in get_scenarios():
+            for derinlik in (2, 20):
+                with self.subTest(senaryo=senaryo, derinlik=derinlik):
+                    sonuc = diger.minimax_sonucu_olustur(senaryo, derinlik)
+                    self.assertTrue(sonuc["ayni_karar_mi"])
+                    self.assertEqual(sonuc["minimax"]["en_iyi_hamle"], sonuc["alfa_beta"]["en_iyi_hamle"])
+                    self.assertEqual(sonuc["minimax"]["deger"], sonuc["alfa_beta"]["deger"])
+                    self.assertLessEqual(
+                        sonuc["alfa_beta"]["gezilen_dugum"], sonuc["minimax"]["gezilen_dugum"]
+                    )
+                    self.assertEqual(
+                        sonuc["budanan_dugum"],
+                        sonuc["minimax"]["gezilen_dugum"] - sonuc["alfa_beta"]["gezilen_dugum"],
+                    )
+
+    def test_derinlik_degisince_gezilen_dugum_degisir(self):
+        senaryo = "Orta (6 yatak, 4+4 hasta)"
+        sig = diger.minimax_sonucu_olustur(senaryo, 2)
+        derin = diger.minimax_sonucu_olustur(senaryo, 20)
+
+        self.assertLess(sig["minimax"]["gezilen_dugum"], derin["minimax"]["gezilen_dugum"])
+
+    def test_dugme_okunakli_sonucu_ekrana_yazar(self):
+        yazi = self.calistir("Örnek (4 yatak, 3+3 hasta)", "4")
+
+        self.assertIn("minimax:", yazi)
+        self.assertIn("alfa_beta:", yazi)
+        self.assertIn("gezilen_dugum:", yazi)
+        self.assertIn("kesme_sayisi:", yazi)
+        self.assertIn("derinlik_siniri: 4", yazi)
+        self.assertNotIn("ornek_veri", yazi)
+
+    def test_dugme_senaryo_degisince_cikti_degisir(self):
+        ornek = self.calistir("Örnek (4 yatak, 3+3 hasta)", "20")
+        buyuk = self.calistir("Büyük (8 yatak, 5+5 hasta)", "20")
+
+        self.assertNotEqual(ornek, buyuk)
+        self.assertIn("Büyük (8 yatak, 5+5 hasta)", buyuk)
+
+    def test_gecersiz_derinlik_yazisi_hata_gosterir(self):
+        yazi = self.calistir("Örnek (4 yatak, 3+3 hasta)", "abc")
+
+        self.assertTrue(yazi.startswith("Hata:"))
+
+    def test_negatif_derinlik_hata_gosterir(self):
+        yazi = self.calistir("Örnek (4 yatak, 3+3 hasta)", "-1")
+
+        self.assertTrue(yazi.startswith("Hata:"))
+
+    def test_bilinmeyen_senaryo_hata_gosterir(self):
+        yazi = self.calistir("Olmayan senaryo", "2")
+
+        self.assertTrue(yazi.startswith("Hata:"))
+
+    def test_sonuc_kutusu_salt_okunurdur(self):
+        self.calistir("Örnek (4 yatak, 3+3 hasta)", "2")
+
+        self.assertEqual(str(diger.minimax_sonuc_kutusu.cget("state")), "disabled")
+
+
+class AramaSekmesiTesti(unittest.TestCase):
+    """Arama sekmesi: BFS, DFS, UCS ve bilgili arama (Greedy, A*)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.pencere = tk_penceresi_ac()
+        cls.pencere.withdraw()
+        cls.notebook = ttk.Notebook(cls.pencere)
+        arama.arama_sekmesi_olustur(cls.notebook)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.pencere.destroy()
+
+    def calistir(self, algoritma, sezgisel="manhattan", baslangic="ACIL", hedef="LAB"):
+        arama.arama_kutulari["baslangic"].set(baslangic)
+        arama.arama_kutulari["hedef"].set(hedef)
+        arama.arama_kutulari["algoritma"].set(algoritma)
+        arama.arama_kutulari["sezgisel"].set(sezgisel)
+        arama.aramayi_calistir()
+        return arama.sonuc_kutusu.get("1.0", "end")
+
+    def test_algoritma_listesi_bilgili_aramayi_icerir(self):
+        secenekler = list(arama.arama_kutulari["algoritma"]["values"])
+
+        self.assertEqual(secenekler, ["BFS", "DFS", "UCS", "Greedy", "A*"])
+
+    def test_sezgisel_secenekleri(self):
+        self.assertEqual(
+            list(arama.arama_kutulari["sezgisel"]["values"]), ["manhattan", "sld"]
+        )
+
+    def test_a_yildiz_manhattan_en_kisa_rotayi_bulur(self):
+        yazi = self.calistir("A*", "manhattan")
+
+        self.assertIn("algorithm: A* (manhattan)", yazi)
+        self.assertIn("found: True", yazi)
+        self.assertIn("total_cost: 60", yazi)
+
+    def test_a_yildiz_sld_en_kisa_rotayi_bulur(self):
+        yazi = self.calistir("A*", "sld")
+
+        self.assertIn("algorithm: A* (sld)", yazi)
+        self.assertIn("total_cost: 60", yazi)
+
+    def test_a_yildiz_ucs_ile_ayni_maliyeti_verir(self):
+        a_yildiz = self.calistir("A*")
+        ucs_yazisi = self.calistir("UCS")
+
+        self.assertIn("total_cost: 60", a_yildiz)
+        self.assertIn("total_cost: 60", ucs_yazisi)
+
+    def test_greedy_rota_bulur_ama_optimal_olmayabilir(self):
+        yazi = self.calistir("Greedy", "manhattan")
+
+        self.assertIn("algorithm: Greedy Best-First (manhattan)", yazi)
+        self.assertIn("found: True", yazi)
+        self.assertIn("total_cost: 85", yazi)
+
+    def test_sezgisel_secimi_cikti_basligini_degistirir(self):
+        manhattan = self.calistir("Greedy", "manhattan")
+        sld = self.calistir("Greedy", "sld")
+
+        self.assertIn("(manhattan)", manhattan)
+        self.assertIn("(sld)", sld)
+
+    def test_eski_algoritmalar_sezgisel_secimden_etkilenmez(self):
+        bfs_yazisi = self.calistir("BFS", "sld")
+
+        self.assertIn("algorithm: BFS", bfs_yazisi)
+        self.assertNotIn("(sld)", bfs_yazisi)
+
+    def test_gecersiz_dugum_hata_gosterir(self):
+        yazi = self.calistir("A*", baslangic="YOK")
+
+        self.assertTrue(yazi.startswith("Hata:"))
+
+    def test_arama_ana_grafi_degistirmez(self):
+        onceki = {d: dict(k) for d, k in hospital_graph.graph.items()}
+
+        self.calistir("A*")
+        self.calistir("Greedy")
+
+        self.assertEqual(hospital_graph.graph, onceki)
 
 
 if __name__ == "__main__":

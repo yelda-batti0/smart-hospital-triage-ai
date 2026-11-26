@@ -2,9 +2,9 @@
 
 Sekmeler:
     1. Hasta Girişi / Kural Karar  (kural tabanı + çıkarım zinciri adımı)
-    2. Arama                       (hastane navigasyonu)
+    2. Arama                       (BFS, DFS, UCS, Greedy, A*)
     3. Ajan / PEAS                 (sahte veri)
-    4. Minimax / Alfa-Beta         (sahte veri)
+    4. Minimax / Alfa-Beta         (gerçek modül: src/adversarial/)
     5. Bulanık Mantık              (sahte veri)
 
 Çalıştırma (proje kök klasöründen):
