@@ -107,9 +107,7 @@ def centroid_defuzzification(
 
     steps_count = int(round((x_max - x_min) / step))
     for i in range(steps_count + 1):
-        x = x_min + i * step
-        if x > x_max:
-            x = x_max
+        x = min(x_max, x_min + i * step)
 
         mu_agg = 0.0
         for term_name, alpha in active_terms.items():

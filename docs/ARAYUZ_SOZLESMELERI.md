@@ -414,8 +414,8 @@ Rol 7'nin toplu açıklaması ve hasta senaryoları: `docs/KURAL_TABANI.md`.
 - Hasta verisini hangi formatta alır: bkz. bölüm 3 (`src.rules.patient_model.PatientData`, salt-okunur).
 - Fonksiyon imzası: `from src.fuzzy import evaluate_fuzzy_triage` -> `evaluate_fuzzy_triage(patient: PatientData, *, step: float = 0.5) -> dict`
 - Çıkış: aciliyet katsayısı (0–100 aralığı): **Karar:** `dict` sözlüğü döndürülür:
-  - `urgency_score`: `float | None` — Centroid yöntemiyle hesaplanan `0.0–100.0` arası aciliyet katsayısı. Tüm vital bulgular (`temperature`, `heart_rate`, `systolic_bp`, `pain_level`) `None` ise `None` döner.
-  - `urgency_level`: `str` — `"low"` ($<30$), `"moderate"` ($30\text{–}55.99$), `"high"` ($56\text{–}77.99$), `"critical"` ($\ge 78$) veya veri yoksa `"insufficient_data"`.
+  - `urgency_score`: `float | None` — Centroid yöntemiyle hesaplanan `0.0–100.0` arası aciliyet katsayısı. Tüm vital bulgular eksikse veya yalnızca kısmi normal ölçümler mevcut olup karar üretmeye yetecek anormallik tetiklenmemişse `None` döner.
+  - `urgency_level`: `str` — `"low"` ($<30$), `"moderate"` ($30\text{–}55.99$), `"high"` ($56\text{–}77.99$), `"critical"` ($\ge 78$) veya karar üretmeye yetecek veri yoksa (tüm vitaller eksikse ya da yalnızca kısmi normal ölçüm varsa) `"insufficient_data"`. Arayüz (Rol 10) bu durumda kullanıcıya eksik parametreleri göstermek için `missing_inputs` listesini ekranda sunmalıdır.
   - `memberships`: `dict[str, dict[str, float]]` — Yalnızca `None` olmayan girişlerin dilsel küme üyelik dereceleri.
   - `fired_rules`: `list[dict]` — Ateşleme gücü $> 0$ olan kuralların `id`, `description`, `strength`, `consequent` kayıtları.
   - `used_inputs`: `list[str]` — Hesaplamaya katılan vital alan adları.

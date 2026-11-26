@@ -16,25 +16,31 @@ from src.fuzzy import (
 from src.rules.patient_model import PatientData
 
 
+class _FakeNumpyFloat(float):
+    """numpy.float64 benzeri float alt sınıfını taklit eder."""
+
+
 def test_triangular_membership() -> None:
     """Üçgen üyelik fonksiyonu sınır, tepe, ara değer ve omuz durumlarını doğrular."""
-    assert triangular(35.0, 35.8, 36.8, 37.8) == 0.0
-    assert triangular(38.0, 35.8, 36.8, 37.8) == 0.0
-    assert triangular(36.8, 35.8, 36.8, 37.8) == 1.0
-    assert isclose(triangular(36.3, 35.8, 36.8, 37.8), 0.5, rel_tol=1e-9)
+    assert triangular(35.0, 35.9, 36.8, 37.5) == 0.0
+    assert triangular(38.0, 35.9, 36.8, 37.5) == 0.0
+    assert triangular(36.8, 35.9, 36.8, 37.5) == 1.0
+    assert isclose(triangular(36.35, 35.9, 36.8, 37.5), 0.5, rel_tol=1e-9)
     assert triangular(30.0, 30.0, 30.0, 35.0) == 1.0
 
 
 def test_trapezoidal_membership() -> None:
     """Yamuk üyelik fonksiyonu tavan ve eğim bölgelerini doğrular."""
-    assert trapezoidal(32.0, 30.0, 30.0, 35.0, 36.2) == 1.0
-    assert trapezoidal(35.0, 30.0, 30.0, 35.0, 36.2) == 1.0
-    assert isclose(trapezoidal(35.6, 30.0, 30.0, 35.0, 36.2), 0.5, rel_tol=1e-9)
-    assert trapezoidal(37.0, 30.0, 30.0, 35.0, 36.2) == 0.0
+    assert trapezoidal(32.0, 30.0, 30.0, 35.0, 36.0) == 1.0
+    assert trapezoidal(35.0, 30.0, 30.0, 35.0, 36.0) == 1.0
+    assert isclose(trapezoidal(35.5, 30.0, 30.0, 35.0, 36.0), 0.5, rel_tol=1e-9)
+    assert trapezoidal(37.0, 30.0, 30.0, 35.0, 36.0) == 0.0
 
 
-def test_membership_invalid_inputs() -> None:
-    """Geçersiz parametre sırası, bool veya NaN girdilerde hata üretir."""
+def test_membership_invalid_and_real_subclasses() -> None:
+    """Geçersiz parametre sırası, bool veya NaN girdilerde hata üretir; float alt sınıflarını kabul eder."""
+    assert triangular(_FakeNumpyFloat(36.8), 35.9, 36.8, 37.5) == 1.0
+
     with pytest.raises(ValueError):
         triangular(36.0, 38.0, 36.0, 37.0)
     with pytest.raises(ValueError):
@@ -49,10 +55,10 @@ def test_fuzzify_variable_overlap_and_none() -> None:
     """Kesişen bulanık kümeleri ve eksik (None) ölçüm davranışını doğrular."""
     assert fuzzify_variable("temperature", None) is None
 
-    overlap = fuzzify_variable("temperature", 37.6)
+    overlap = fuzzify_variable("temperature", 37.45)
     assert overlap is not None
-    assert isclose(overlap["normal"], 0.2, rel_tol=1e-9)
-    assert isclose(overlap["hafif_ates"], 0.25, rel_tol=1e-9)
+    assert isclose(overlap["normal"], 0.05 / 0.7, rel_tol=1e-9)
+    assert isclose(overlap["hafif_ates"], 0.05 / 0.8, rel_tol=1e-9)
     assert overlap["hipotermi"] == 0.0
     assert overlap["yuksek_ates"] == 0.0
 
@@ -96,7 +102,7 @@ def test_centroid_defuzzification() -> None:
 
 
 def test_evaluate_fuzzy_triage_scenarios() -> None:
-    """Normal, kritik, kısmi, normal-eklemeli ve boş vital bulgulu hastaları sınar."""
+    """Normal, kritik, sınır anormallik ve eksik vital bulgulu hastaları sınar."""
     # 1. Tüm vitaller normal -> low
     normal_patient = PatientData(
         age=30,
@@ -137,7 +143,24 @@ def test_evaluate_fuzzy_triage_scenarios() -> None:
     assert fever_plus_normal_hr["urgency_score"] == 71.0
     assert fever_plus_normal_hr["urgency_level"] == "high"
 
-    # 4. Tüm vital bulgular eksik -> insufficient_data
+    # 4. Sınır hipertansiyon (140) yanına ağrı=0 eklendiğinde FR01 ateşlenip skoru düşürmemeli
+    borderline_htn = evaluate_fuzzy_triage(
+        PatientData(age=50, temperature=36.8, heart_rate=70, systolic_bp=140)
+    )
+    borderline_htn_with_zero_pain = evaluate_fuzzy_triage(
+        PatientData(
+            age=50,
+            temperature=36.8,
+            heart_rate=70,
+            systolic_bp=140,
+            pain_level=0,
+        )
+    )
+    assert borderline_htn["urgency_level"] == "high"
+    assert borderline_htn_with_zero_pain["urgency_score"] == borderline_htn["urgency_score"]
+    assert borderline_htn_with_zero_pain["urgency_level"] == "high"
+
+    # 5. Tüm vital bulgular eksik veya yalnızca kısmi normal bulgular -> insufficient_data
     empty_vitals_patient = PatientData(age=40)
     res_empty = evaluate_fuzzy_triage(empty_vitals_patient)
     assert res_empty["urgency_score"] is None

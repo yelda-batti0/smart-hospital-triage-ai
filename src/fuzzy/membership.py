@@ -6,19 +6,20 @@ sıfır veya normal kabul edilmez.
 """
 
 from math import isfinite
+from numbers import Real
 
 
-def _check_finite_number(name: str, value: int | float) -> float:
+def _check_finite_number(name: str, value: Real) -> float:
     """Sayısal değeri doğrular; bool, NaN ve sonsuz değerleri reddeder."""
-    if type(value) not in (int, float):
-        raise TypeError(f"{name}: int veya float olmalıdır; bool kabul edilmez.")
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise TypeError(f"{name}: gerçek sayı (int/float) olmalıdır; bool kabul edilmez.")
     numeric = float(value)
     if not isfinite(numeric):
         raise ValueError(f"{name}: NaN veya sonsuz olamaz.")
     return numeric
 
 
-def triangular(x: int | float, a: float, b: float, c: float) -> float:
+def triangular(x: Real, a: float, b: float, c: float) -> float:
     """Üçgen üyelik fonksiyonu: mu(x; a, b, c) -> [0.0, 1.0].
 
     Parametreler a <= b <= c koşulunu sağlamalıdır.
@@ -45,7 +46,7 @@ def triangular(x: int | float, a: float, b: float, c: float) -> float:
 
 
 def trapezoidal(
-    x: int | float, a: float, b: float, c: float, d: float
+    x: Real, a: float, b: float, c: float, d: float
 ) -> float:
     """Yamuk üyelik fonksiyonu: mu(x; a, b, c, d) -> [0.0, 1.0].
 
@@ -80,8 +81,8 @@ INPUT_VARIABLES: dict[str, dict] = {
         "min": 30.0,
         "max": 45.0,
         "terms": {
-            "hipotermi": ("trapezoidal", (30.0, 30.0, 35.0, 36.2)),
-            "normal": ("triangular", (35.8, 36.8, 37.8)),
+            "hipotermi": ("trapezoidal", (30.0, 30.0, 35.0, 36.0)),
+            "normal": ("triangular", (35.9, 36.8, 37.5)),
             "hafif_ates": ("triangular", (37.4, 38.2, 39.2)),
             "yuksek_ates": ("trapezoidal", (38.8, 39.8, 45.0, 45.0)),
         },
@@ -91,9 +92,9 @@ INPUT_VARIABLES: dict[str, dict] = {
         "min": 20.0,
         "max": 250.0,
         "terms": {
-            "bradikardi": ("trapezoidal", (20.0, 20.0, 50.0, 62.0)),
-            "normal": ("triangular", (55.0, 78.0, 105.0)),
-            "tasikardi": ("trapezoidal", (95.0, 115.0, 250.0, 250.0)),
+            "bradikardi": ("trapezoidal", (20.0, 20.0, 50.0, 60.0)),
+            "normal": ("triangular", (59.0, 78.0, 100.0)),
+            "tasikardi": ("trapezoidal", (99.0, 115.0, 250.0, 250.0)),
         },
     },
     "systolic_bp": {
@@ -101,9 +102,9 @@ INPUT_VARIABLES: dict[str, dict] = {
         "min": 40.0,
         "max": 300.0,
         "terms": {
-            "hipotansiyon": ("trapezoidal", (40.0, 40.0, 85.0, 98.0)),
-            "normal": ("triangular", (90.0, 118.0, 145.0)),
-            "hipertansiyon": ("trapezoidal", (138.0, 160.0, 300.0, 300.0)),
+            "hipotansiyon": ("trapezoidal", (40.0, 40.0, 85.0, 95.0)),
+            "normal": ("triangular", (94.0, 118.0, 138.0)),
+            "hipertansiyon": ("trapezoidal", (137.5, 160.0, 300.0, 300.0)),
         },
     },
     "pain_level": {
@@ -111,8 +112,8 @@ INPUT_VARIABLES: dict[str, dict] = {
         "min": 0.0,
         "max": 10.0,
         "terms": {
-            "hafif": ("trapezoidal", (0.0, 0.0, 2.0, 4.0)),
-            "orta": ("triangular", (3.0, 5.0, 7.5)),
+            "hafif": ("trapezoidal", (0.0, 0.0, 2.0, 3.0)),
+            "orta": ("triangular", (2.8, 5.0, 7.5)),
             "siddetli": ("trapezoidal", (6.5, 8.0, 10.0, 10.0)),
         },
     },
@@ -132,7 +133,7 @@ OUTPUT_VARIABLE: dict = {
 }
 
 
-def evaluate_term(x: int | float, term_spec: tuple[str, tuple[float, ...]]) -> float:
+def evaluate_term(x: Real, term_spec: tuple[str, tuple[float, ...]]) -> float:
     """Verilen dilsel küme tanımına göre x değerinin üyelik derecesini hesaplar."""
     shape, params = term_spec
     if shape == "triangular":
@@ -143,7 +144,7 @@ def evaluate_term(x: int | float, term_spec: tuple[str, tuple[float, ...]]) -> f
 
 
 def fuzzify_variable(
-    var_name: str, value: int | float | None
+    var_name: str, value: Real | None
 ) -> dict[str, float] | None:
     """Tek bir vital değişkeni dilsel kümelere bulanıklaştırır.
 
