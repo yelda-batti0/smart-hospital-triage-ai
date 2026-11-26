@@ -22,24 +22,24 @@ class _FakeNumpyFloat(float):
 
 def test_triangular_membership() -> None:
     """Üçgen üyelik fonksiyonu sınır, tepe, ara değer ve omuz durumlarını doğrular."""
-    assert triangular(35.0, 35.9, 36.8, 37.5) == 0.0
-    assert triangular(38.0, 35.9, 36.8, 37.5) == 0.0
-    assert triangular(36.8, 35.9, 36.8, 37.5) == 1.0
-    assert isclose(triangular(36.35, 35.9, 36.8, 37.5), 0.5, rel_tol=1e-9)
+    assert triangular(35.0, 35.8, 36.8, 37.8) == 0.0
+    assert triangular(38.0, 35.8, 36.8, 37.8) == 0.0
+    assert triangular(36.8, 35.8, 36.8, 37.8) == 1.0
+    assert isclose(triangular(36.3, 35.8, 36.8, 37.8), 0.5, rel_tol=1e-9)
     assert triangular(30.0, 30.0, 30.0, 35.0) == 1.0
 
 
 def test_trapezoidal_membership() -> None:
     """Yamuk üyelik fonksiyonu tavan ve eğim bölgelerini doğrular."""
-    assert trapezoidal(32.0, 30.0, 30.0, 35.0, 36.0) == 1.0
-    assert trapezoidal(35.0, 30.0, 30.0, 35.0, 36.0) == 1.0
-    assert isclose(trapezoidal(35.5, 30.0, 30.0, 35.0, 36.0), 0.5, rel_tol=1e-9)
-    assert trapezoidal(37.0, 30.0, 30.0, 35.0, 36.0) == 0.0
+    assert trapezoidal(32.0, 30.0, 30.0, 35.0, 36.2) == 1.0
+    assert trapezoidal(35.0, 30.0, 30.0, 35.0, 36.2) == 1.0
+    assert isclose(trapezoidal(35.6, 30.0, 30.0, 35.0, 36.2), 0.5, rel_tol=1e-9)
+    assert trapezoidal(37.0, 30.0, 30.0, 35.0, 36.2) == 0.0
 
 
 def test_membership_invalid_and_real_subclasses() -> None:
     """Geçersiz parametre sırası, bool veya NaN girdilerde hata üretir; float alt sınıflarını kabul eder."""
-    assert triangular(_FakeNumpyFloat(36.8), 35.9, 36.8, 37.5) == 1.0
+    assert triangular(_FakeNumpyFloat(36.8), 35.8, 36.8, 37.8) == 1.0
 
     with pytest.raises(ValueError):
         triangular(36.0, 38.0, 36.0, 37.0)
@@ -55,10 +55,11 @@ def test_fuzzify_variable_overlap_and_none() -> None:
     """Kesişen bulanık kümeleri ve eksik (None) ölçüm davranışını doğrular."""
     assert fuzzify_variable("temperature", None) is None
 
-    overlap = fuzzify_variable("temperature", 37.45)
+    overlap = fuzzify_variable("temperature", 37.6)
     assert overlap is not None
-    assert isclose(overlap["normal"], 0.05 / 0.7, rel_tol=1e-9)
-    assert isclose(overlap["hafif_ates"], 0.05 / 0.8, rel_tol=1e-9)
+    assert isclose(overlap["normal"], 0.2, rel_tol=1e-9)
+    assert isclose(overlap["hafif_ates"], 0.25, rel_tol=1e-9)
+    assert overlap["tam_normal"] == 0.0
     assert overlap["hipotermi"] == 0.0
     assert overlap["yuksek_ates"] == 0.0
 
@@ -103,7 +104,7 @@ def test_centroid_defuzzification() -> None:
 
 def test_evaluate_fuzzy_triage_scenarios() -> None:
     """Normal, kritik, sınır anormallik ve eksik vital bulgulu hastaları sınar."""
-    # 1. Tüm vitaller normal -> low
+    # 1. Tüm vitaller tam normal -> 12.7 / low
     normal_patient = PatientData(
         age=30,
         temperature=36.8,
@@ -112,8 +113,7 @@ def test_evaluate_fuzzy_triage_scenarios() -> None:
         pain_level=1,
     )
     res_normal = evaluate_fuzzy_triage(normal_patient)
-    assert res_normal["urgency_score"] is not None
-    assert res_normal["urgency_score"] < 25.0
+    assert res_normal["urgency_score"] == 12.7
     assert res_normal["urgency_level"] == "low"
     assert len(res_normal["used_inputs"]) == 4
     assert res_normal["missing_inputs"] == []
@@ -156,8 +156,9 @@ def test_evaluate_fuzzy_triage_scenarios() -> None:
             pain_level=0,
         )
     )
+    assert borderline_htn["urgency_score"] == 70.56
     assert borderline_htn["urgency_level"] == "high"
-    assert borderline_htn_with_zero_pain["urgency_score"] == borderline_htn["urgency_score"]
+    assert borderline_htn_with_zero_pain["urgency_score"] == 70.56
     assert borderline_htn_with_zero_pain["urgency_level"] == "high"
 
     # 5. Tüm vital bulgular eksik veya yalnızca kısmi normal bulgular -> insufficient_data

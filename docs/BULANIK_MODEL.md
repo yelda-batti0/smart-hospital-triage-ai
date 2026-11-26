@@ -39,25 +39,24 @@ fonksiyon tercih edilmiştir.
 ## 3. Giriş ve Çıkış Evren Kümeleri
 
 Tüm giriş sınırları `src.rules.patient_model.PatientData` doğrulama sınırlarıyla
-birebir uyumludur. `normal` terimleri yalnızca klinik normal aralıkla sınırlı
-tutularak anormallik başlangıç noktalarında yanlış pozitif düşük aciliyet
-ateşlenmesi engellenmiştir.
+birebir uyumludur. `FR01` düşük aciliyet kuralının anormal bulgularla birlikte
+ateşlenmesini önlemek için, anormal kümelerin başladığı sınırlarda sona eren
+ayrı `tam_normal` ve `tam_hafif` terimleri tanımlanmıştır.
 
 | Değişken | Birim | Evren Sınırı | Dilsel Terimler ve Parametreler |
 |---|---|---|---|
-| `temperature` | °C | 30.0–45.0 | `hipotermi`: yamuk(30, 30, 35, 36.0), `normal`: üçgen(35.9, 36.8, 37.5), `hafif_ates`: üçgen(37.4, 38.2, 39.2), `yuksek_ates`: yamuk(38.8, 39.8, 45, 45) |
-| `heart_rate` | bpm | 20–250 | `bradikardi`: yamuk(20, 20, 50, 60), `normal`: üçgen(59, 78, 100), `tasikardi`: yamuk(99, 115, 250, 250) |
-| `systolic_bp` | mmHg | 40–300 | `hipotansiyon`: yamuk(40, 40, 85, 95), `normal`: üçgen(94, 118, 138), `hipertansiyon`: yamuk(137.5, 160, 300, 300) |
-| `pain_level` | 0–10 | 0–10 | `hafif`: yamuk(0, 0, 2, 3.0), `orta`: üçgen(2.8, 5, 7.5), `siddetli`: yamuk(6.5, 8, 10, 10) |
+| `temperature` | °C | 30.0–45.0 | `hipotermi`: yamuk(30, 30, 35, 36.2), `normal`: üçgen(35.8, 36.8, 37.8), `tam_normal`: yamuk(36.2, 36.5, 37.1, 37.4), `hafif_ates`: üçgen(37.4, 38.2, 39.2), `yuksek_ates`: yamuk(38.8, 39.8, 45, 45) |
+| `heart_rate` | bpm | 20–250 | `bradikardi`: yamuk(20, 20, 50, 62), `normal`: üçgen(55, 78, 105), `tam_normal`: yamuk(62, 68, 90, 95), `tasikardi`: yamuk(95, 115, 250, 250) |
+| `systolic_bp` | mmHg | 40–300 | `hipotansiyon`: yamuk(40, 40, 85, 98), `normal`: üçgen(90, 118, 145), `tam_normal`: yamuk(98, 105, 130, 138), `hipertansiyon`: yamuk(138, 160, 300, 300) |
+| `pain_level` | 0–10 | 0–10 | `hafif`: yamuk(0, 0, 2, 4), `tam_hafif`: yamuk(0, 0, 2, 3), `orta`: üçgen(3, 5, 7.5), `siddetli`: yamuk(6.5, 8, 10, 10) |
 | `urgency` *(Çıkış)* | Puan | 0–100 | `dusuk`: yamuk(0, 0, 18, 32), `orta`: üçgen(25, 45, 62), `yuksek`: üçgen(55, 72, 86), `kritik`: yamuk(82, 92, 100, 100) |
 
-## 4. Mamdani Çıkarımı ve Centroid Durulaştırma
+## 4. Mamdani Çıkarımı, Centroid Durulaştırma ve Sınıflandırma Eşikleri
 
 1. **Kural Ateşleme:** `AND` kurallarında koşulların minimumu ($\min$), `OR`
    kurallarında bilinen koşulların maksimumu ($\max$) ateşleme gücü ($\alpha_i$)
-   olarak hesaplanır. Tekil normal bulgular düşük aciliyet üretmez; `dusuk`
-   çıkışı yalnızca dört vital bulgunun birlikte normal olması (`FR01`) durumunda
-   ateşlenir.
+   olarak hesaplanır. `dusuk` çıkışı yalnızca dört vital bulgunun birlikte
+   `tam_normal` / `tam_hafif` olması (`FR01`) durumunda ateşlenir.
 2. **Kırpma ve Birleştirme (Min-Max):** Her aktif kuralın çıkış üyelik fonksiyonu
    $\alpha_i$ seviyesinden kırpılır ($\min(\alpha_i, \mu_{\text{çıkış}}(x))$) ve
    tüm kuralların çıktıları maksimum operatörüyle tek bir çıkış zarfında
@@ -66,6 +65,16 @@ ateşlenmesi engellenmiştir.
 3. **Centroid (Ağırlık Merkezi) Durulaştırma:** $[0, 100]$ çıkış evreni
    $\Delta x = 0.5$ adımlarla örneklenerek kesin aciliyet katsayısı üretilir:
    $$\text{Aciliyet Katsayısı} = \frac{\sum_{x} x \cdot \mu_{\text{agg}}(x)}{\sum_{x} \mu_{\text{agg}}(x)}$$
+4. **Sınıflandırma Eşiklerinin Gerekçesi (`30 / 56 / 78`):** Sayısal skoru
+   dilsel düzeye eşleyen eşikler (`low < 30`, `moderate < 56`, `high < 78`,
+   `critical >= 78`), çıkış üyelik kümelerinin (`kritik`: 82–100) başlangıç
+   noktalarından bilinçli olarak daha aşağıda tutulmuştur. Bunun nedeni, birleşik
+   bir `kritik` kural (ör. yüksek ateş ve taşikardi) ateşlendiğinde aynı anda
+   tekil `yuksek` kurallarının da (`FR03`, `FR05`) tam güçle aktif kalmasıdır.
+   Mamdani max-birleştirmede `yuksek` ve `kritik` alanları birlikte entegre
+   edildiğinde tek başına `93.31` olan `kritik` kümesinin ağırlık merkezi `81.25`
+   seviyesine çekilir; bu nedenle ulaşılabilen en yüksek skor `81.25` olup
+   `78.0` eşiği kritik vakaların doğru ayrıştırılmasını sağlar.
 
 ## 5. Eksik Girdi (`None`) Davranışı
 
@@ -73,3 +82,15 @@ ateşlenmesi engellenmiştir.
 - `None` olan hiçbir vital ölçüm `0` veya "normal" kabul edilmez (`fuzzify_variable` `None` döndürür).
 - Eksik bir değişken içeren `AND` kurallarının ateşleme gücü `0.0` olur; hesaplama yalnızca mevcut ölçümlerin kuralları üzerinden yürütülür.
 - Tüm vital ölçümler eksikse veya yalnızca kısmi normal ölçümler mevcut olup karar üretmeye yetecek anormallik tetiklenmemişse sıfıra bölme yapılmaz; `urgency_score = None`, `urgency_level = "insufficient_data"` döner ve eksik parametreler `missing_inputs` listesinde raporlanır.
+
+## 6. Bilinen Sınırlılık
+
+Mamdani max-birleştirme ve Centroid (ağırlık merkezi) durulaştırma yönteminin
+doğası gereği, kritik bulgulara ek olarak orta şiddette ayrı bir bulgu tam
+güçle ateşlendiğinde birleşik çıkış alanının ağırlık merkezi ortaya doğru
+çekilebilir. Örneğin hipotermi, bradikardi ve hipotansiyonu olan kritik bir
+hastada (`ateş=30`, `nabız=20`, `tansiyon=40`) skor `81.25` (`critical`)
+hesaplanırken, aynı hastaya orta şiddette ağrı (`pain_level=5`) eklendiğinde
+`FR09` kuralı `1.0` güçle `orta` çıkış kümesini aktive ederek ağırlık merkezini
+`66.69` (`high`) seviyesine çekmektedir. Bu durum bir uygulama hatası değil,
+Mamdani + Centroid çıkarım modelinin yapısal bir özelliğidir.

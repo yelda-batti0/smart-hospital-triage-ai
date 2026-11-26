@@ -81,8 +81,9 @@ INPUT_VARIABLES: dict[str, dict] = {
         "min": 30.0,
         "max": 45.0,
         "terms": {
-            "hipotermi": ("trapezoidal", (30.0, 30.0, 35.0, 36.0)),
-            "normal": ("triangular", (35.9, 36.8, 37.5)),
+            "hipotermi": ("trapezoidal", (30.0, 30.0, 35.0, 36.2)),
+            "normal": ("triangular", (35.8, 36.8, 37.8)),
+            "tam_normal": ("trapezoidal", (36.2, 36.5, 37.1, 37.4)),
             "hafif_ates": ("triangular", (37.4, 38.2, 39.2)),
             "yuksek_ates": ("trapezoidal", (38.8, 39.8, 45.0, 45.0)),
         },
@@ -92,9 +93,10 @@ INPUT_VARIABLES: dict[str, dict] = {
         "min": 20.0,
         "max": 250.0,
         "terms": {
-            "bradikardi": ("trapezoidal", (20.0, 20.0, 50.0, 60.0)),
-            "normal": ("triangular", (59.0, 78.0, 100.0)),
-            "tasikardi": ("trapezoidal", (99.0, 115.0, 250.0, 250.0)),
+            "bradikardi": ("trapezoidal", (20.0, 20.0, 50.0, 62.0)),
+            "normal": ("triangular", (55.0, 78.0, 105.0)),
+            "tam_normal": ("trapezoidal", (62.0, 68.0, 90.0, 95.0)),
+            "tasikardi": ("trapezoidal", (95.0, 115.0, 250.0, 250.0)),
         },
     },
     "systolic_bp": {
@@ -102,9 +104,10 @@ INPUT_VARIABLES: dict[str, dict] = {
         "min": 40.0,
         "max": 300.0,
         "terms": {
-            "hipotansiyon": ("trapezoidal", (40.0, 40.0, 85.0, 95.0)),
-            "normal": ("triangular", (94.0, 118.0, 138.0)),
-            "hipertansiyon": ("trapezoidal", (137.5, 160.0, 300.0, 300.0)),
+            "hipotansiyon": ("trapezoidal", (40.0, 40.0, 85.0, 98.0)),
+            "normal": ("triangular", (90.0, 118.0, 145.0)),
+            "tam_normal": ("trapezoidal", (98.0, 105.0, 130.0, 138.0)),
+            "hipertansiyon": ("trapezoidal", (138.0, 160.0, 300.0, 300.0)),
         },
     },
     "pain_level": {
@@ -112,8 +115,9 @@ INPUT_VARIABLES: dict[str, dict] = {
         "min": 0.0,
         "max": 10.0,
         "terms": {
-            "hafif": ("trapezoidal", (0.0, 0.0, 2.0, 3.0)),
-            "orta": ("triangular", (2.8, 5.0, 7.5)),
+            "hafif": ("trapezoidal", (0.0, 0.0, 2.0, 4.0)),
+            "tam_hafif": ("trapezoidal", (0.0, 0.0, 2.0, 3.0)),
+            "orta": ("triangular", (3.0, 5.0, 7.5)),
             "siddetli": ("trapezoidal", (6.5, 8.0, 10.0, 10.0)),
         },
     },

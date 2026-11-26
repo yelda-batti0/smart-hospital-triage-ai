@@ -16,16 +16,16 @@ from src.fuzzy.membership import INPUT_VARIABLES, OUTPUT_VARIABLE
 # - conditions: (degisken_adi, dilsel_terim) demetlerinden oluşan liste
 # - consequent: Çıkış değişkeni (urgency) dilsel terimi
 FUZZY_RULES: list[dict] = [
-    # --- Düşük Aciliyet Kuralı (Tüm vitallerin birlikte normal olmasını gerektirir) ---
+    # --- Düşük Aciliyet Kuralı (Anormal kümelerle kesişmeyen tam normal aralıklar) ---
     {
         "id": "FR01",
-        "description": "EĞER sıcaklık normal VE nabız normal VE tansiyon normal VE ağrı hafif İSE aciliyet düşüktür",
+        "description": "EĞER sıcaklık tam normal VE nabız tam normal VE tansiyon tam normal VE ağrı tam hafif İSE aciliyet düşüktür",
         "operator": "AND",
         "conditions": [
-            ("temperature", "normal"),
-            ("heart_rate", "normal"),
-            ("systolic_bp", "normal"),
-            ("pain_level", "hafif"),
+            ("temperature", "tam_normal"),
+            ("heart_rate", "tam_normal"),
+            ("systolic_bp", "tam_normal"),
+            ("pain_level", "tam_hafif"),
         ],
         "consequent": "dusuk",
     },
