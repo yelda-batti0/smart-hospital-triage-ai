@@ -7,9 +7,13 @@ gerekir (gizli açılır); ekran yoksa bu sınıf atlanır.
 """
 
 import time
-import tkinter as tk
 import unittest
-from tkinter import ttk
+
+try:
+    import tkinter as tk
+    from tkinter import ttk
+except ImportError as hata:  # tkinter kurulu degilse bu dosyanin tamami atlanir
+    raise unittest.SkipTest("tkinter kurulu degil: " + str(hata))
 
 from src.adversarial.comparison import compare_algorithms, get_scenarios
 from src.gui import ortak_durum as ortak

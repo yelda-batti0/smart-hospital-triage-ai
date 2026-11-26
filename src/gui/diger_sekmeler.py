@@ -3,7 +3,7 @@
 Minimax / Alfa-Beta sekmesi GERÇEK modülü kullanır: src/adversarial/comparison.py
 (compare_algorithms, get_scenarios), minimax.py ve alpha_beta.py.
 
-Ajan/PEAS ve Bulanık Mantık modülleri henüz yazılmadığı için bu iki sekme
+Ajan/PEAS ve Bulanık Mantık modülleri henüz main dalına birleştirilmediği için bu iki sekme
 src/gui/sahte_moduller.py içindeki sahte fonksiyonları çağırır. Gerçek modül hazır
 olunca yalnızca sahte_moduller.py içindeki ilgili fonksiyon değiştirilecek.
 
