@@ -3,6 +3,12 @@
 Gerçek modülleri kullanır: src/search/hospital_graph.py,
 src/search/uninformed_search.py (bfs, dfs, ucs) ve
 src/search/informed_search.py (greedy_best_first, a_star).
+
+"Rotayı Bul" düğmesi beş algoritmayı aynı başlangıç, hedef ve sezgiselle çalıştırır:
+    - solda seçili algoritmanın sonucu yazı olarak gösterilir,
+    - sağ üstte hastane grafı, seçili algoritmanın bulduğu rota vurgulanarak çizilir,
+    - sağ altta beş algoritmanın genişlettiği düğüm sayısı çubuk grafikle karşılaştırılır.
+Grafikler src/gui/grafikler.py ile çizilir; matplotlib yoksa yerlerinde bilgi mesajı çıkar.
 """
 
 import tkinter as tk
@@ -11,6 +17,7 @@ from tkinter import ttk
 from src.search import hospital_graph
 from src.search.uninformed_search import bfs, dfs, ucs
 from src.search.informed_search import greedy_best_first, a_star
+from src.gui import grafikler
 from src.gui.yazi_yardimci import sozlugu_yaziya_cevir, metin_kutusuna_yaz
 
 
@@ -30,39 +37,99 @@ SEZGISEL_SECENEKLERI = ("manhattan", "sld")
 arama_kutulari = {}
 sonuc_kutusu = None
 
+# Grafik tuvalleri (FigureCanvasTkAgg); matplotlib yoksa None kalır.
+graf_tuvali = None
+dugum_tuvali = None
+
+
+def algoritmayi_calistir(algoritma_adi, baslangic, hedef, sezgisel):
+    """Tek bir algoritmayı ana grafın bağımsız bir kopyası üzerinde çalıştırıp sonucunu döndürür."""
+    # Ana grafı bozmamak için bağımsız kopya ile çalış.
+    graf = hospital_graph.create_scenario()
+    if algoritma_adi in BILGILI_ALGORITMALAR:
+        return ALGORITMALAR[algoritma_adi](graf, baslangic, hedef, sezgisel)
+    return ALGORITMALAR[algoritma_adi](graf, baslangic, hedef)
+
+
+def tum_algoritmalari_calistir(baslangic, hedef, sezgisel):
+    """Beş algoritmayı aynı başlangıç, hedef ve sezgiselle çalıştırır: {algoritma adı: sonuç}.
+
+    Geçersiz düğüm ValueError verir.
+    """
+    sonuclar = {}
+    for algoritma_adi in ALGORITMALAR:
+        sonuclar[algoritma_adi] = algoritmayi_calistir(algoritma_adi, baslangic, hedef, sezgisel)
+    return sonuclar
+
+
+def rota_alt_basligi(sonuc, baslangic, hedef):
+    """Hastane grafı için alt başlık: algoritma, uçlar, toplam maliyet ve rota."""
+    ust_satir = sonuc["algorithm"] + " · " + baslangic + " → " + hedef
+    if not sonuc["found"]:
+        return ust_satir + " · rota bulunamadı"
+    return (
+        ust_satir + " · toplam maliyet: " + str(sonuc["total_cost"])
+        + "\nRota: " + " → ".join(sonuc["path"])
+    )
+
+
+def grafikleri_guncelle(sonuclar, algoritma_adi, baslangic, hedef, sezgisel):
+    """Arama bittikten sonra hastane grafını ve çubuk grafiğini yeni sonuçlarla çizer."""
+    sonuc = sonuclar[algoritma_adi]
+    grafikler.hastane_grafini_ciz(
+        graf_tuvali, hospital_graph.graph, hospital_graph.nodes, baslangic, hedef,
+        sonuc["path"], rota_alt_basligi(sonuc, baslangic, hedef),
+    )
+
+    adlar = list(sonuclar)
+    dugum_sayilari = []
+    maliyetler = []
+    for ad in adlar:
+        dugum_sayilari.append(sonuclar[ad]["expanded_nodes"])
+        maliyetler.append(sonuclar[ad]["total_cost"])
+    alt_baslik = (
+        baslangic + " → " + hedef + " · Greedy ve A* sezgiseli: " + sezgisel
+        + " · seçili algoritma: " + algoritma_adi
+    )
+    grafikler.dugum_sayisi_grafigini_ciz(dugum_tuvali, adlar, dugum_sayilari, maliyetler, algoritma_adi, alt_baslik)
+
 
 def aramayi_calistir():
-    """Seçilen algoritmayı seçilen başlangıç ve hedefle çalıştırır."""
+    """Rotayı Bul: seçili algoritmanın sonucunu yazar, grafikler için beş algoritmayı da çalıştırır."""
     baslangic = arama_kutulari["baslangic"].get()
     hedef = arama_kutulari["hedef"].get()
     algoritma_adi = arama_kutulari["algoritma"].get()
-
-    # Ana grafı bozmamak için bağımsız kopya ile çalış.
-    graf = hospital_graph.create_scenario()
+    sezgisel = arama_kutulari["sezgisel"].get()
 
     try:
-        if algoritma_adi in BILGILI_ALGORITMALAR:
-            sezgisel = arama_kutulari["sezgisel"].get()
-            sonuc = ALGORITMALAR[algoritma_adi](graf, baslangic, hedef, sezgisel)
-        else:
-            sonuc = ALGORITMALAR[algoritma_adi](graf, baslangic, hedef)
+        sonuclar = tum_algoritmalari_calistir(baslangic, hedef, sezgisel)
     except ValueError as hata:
         metin_kutusuna_yaz(sonuc_kutusu, "Hata: " + str(hata))
+        grafikler.hastane_grafini_ciz(
+            graf_tuvali, hospital_graph.graph, hospital_graph.nodes,
+            alt_baslik="Arama yapılamadı: " + str(hata),
+        )
+        grafikler.bilgi_mesaji_ciz(dugum_tuvali, grafikler.DUGUM_GRAFIGI_BASLIGI, "Arama yapılamadı.")
         return
 
-    metin_kutusuna_yaz(sonuc_kutusu, sozlugu_yaziya_cevir(sonuc))
+    metin_kutusuna_yaz(sonuc_kutusu, sozlugu_yaziya_cevir(sonuclar[algoritma_adi]))
+    grafikleri_guncelle(sonuclar, algoritma_adi, baslangic, hedef, sezgisel)
 
 
 def arama_sekmesi_olustur(notebook):
-    """Sekmenin çerçevesini oluşturup döndürür."""
-    global sonuc_kutusu
+    """Sekmenin çerçevesini oluşturup döndürür.
+
+    Yerleşim: üstte seçim kutuları; altta solda sonuç yazısı, sağda üst üste iki grafik.
+    """
+    global sonuc_kutusu, graf_tuvali, dugum_tuvali
 
     sekme = ttk.Frame(notebook, padding=10)
-    sekme.columnconfigure(0, weight=1)
+    sekme.columnconfigure(0, weight=1)   # sonuç yazısı
+    sekme.columnconfigure(1, weight=3)   # grafikler
     sekme.rowconfigure(1, weight=1)
 
     ust = ttk.Frame(sekme)
-    ust.grid(row=0, column=0, sticky="w")
+    ust.grid(row=0, column=0, columnspan=2, sticky="w")
 
     dugum_adlari = sorted(hospital_graph.graph)
 
@@ -93,7 +160,29 @@ def arama_sekmesi_olustur(notebook):
     sezgisel_kutusu.grid(row=1, column=4, padx=(4, 12), pady=(6, 0), sticky="w")
     arama_kutulari["sezgisel"] = sezgisel_kutusu
 
-    sonuc_kutusu = tk.Text(sekme, height=20, wrap="word", font=("Consolas", 10), state="disabled")
-    sonuc_kutusu.grid(row=1, column=0, sticky="nsew", pady=(8, 0))
+    sonuc_kutusu = tk.Text(sekme, width=40, height=20, wrap="word", font=("Consolas", 10), state="disabled")
+    sonuc_kutusu.grid(row=1, column=0, sticky="nsew", pady=(8, 0), padx=(0, 8))
+
+    # Sağ taraf: üstte hastane grafı (daha büyük), altta çubuk grafiği.
+    grafik_cercevesi = ttk.Frame(sekme)
+    grafik_cercevesi.grid(row=1, column=1, sticky="nsew", pady=(8, 0))
+    grafik_cercevesi.columnconfigure(0, weight=1)
+    grafik_cercevesi.rowconfigure(0, weight=3)
+    grafik_cercevesi.rowconfigure(1, weight=2)
+
+    graf_tuvali, graf_alani = grafikler.grafik_alani_olustur(grafik_cercevesi, 6.6, 4.0)
+    graf_alani.grid(row=0, column=0, sticky="nsew")
+    dugum_tuvali, dugum_alani = grafikler.grafik_alani_olustur(grafik_cercevesi, 6.6, 2.7)
+    dugum_alani.grid(row=1, column=0, sticky="nsew", pady=(8, 0))
+
+    # İlk görünüm: rotasız hastane grafı; çubuk grafiği düğmeye basılınca dolar.
+    grafikler.hastane_grafini_ciz(
+        graf_tuvali, hospital_graph.graph, hospital_graph.nodes, hospital_graph.start,
+        hospital_graph.goal, None, "Rotayı görmek için 'Rotayı Bul' düğmesine basın.",
+    )
+    grafikler.bilgi_mesaji_ciz(
+        dugum_tuvali, grafikler.DUGUM_GRAFIGI_BASLIGI,
+        "Beş algoritmanın karşılaştırması için 'Rotayı Bul' düğmesine basın.",
+    )
 
     return sekme

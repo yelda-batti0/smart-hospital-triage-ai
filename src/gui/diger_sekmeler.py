@@ -1,7 +1,9 @@
 """Sekme 3, 4 ve 5: Ajan/PEAS, Minimax/Alfa-Beta ve Bulanık Mantık.
 
 Minimax / Alfa-Beta sekmesi GERÇEK modülü kullanır: src/adversarial/comparison.py
-(compare_algorithms, get_scenarios), minimax.py ve alpha_beta.py.
+(compare_algorithms, get_scenarios), minimax.py ve alpha_beta.py. Sonuç yazısının
+yanında, iki algoritmanın derinliğe göre gezdiği düğüm sayısı grafiği bulunur
+(src/gui/grafikler.py; matplotlib yoksa yerinde bilgi mesajı çıkar).
 
 Bulanık Mantık sekmesi GERÇEK modülü kullanır: src/fuzzy/controller.py
 (evaluate_fuzzy_triage).
@@ -19,6 +21,7 @@ import tkinter as tk
 
 from src.adversarial.comparison import compare_algorithms, get_scenarios
 from src.fuzzy.controller import evaluate_fuzzy_triage
+from src.gui import grafikler
 from src.gui.peas_belgesi import PEAS_BELGE_YOLU, peas_bilgisini_oku
 from src.gui.hasta_girisi_sekmesi import KARAR_ADLARI
 from src.gui.yazi_yardimci import sozlugu_yaziya_cevir, metin_kutusuna_yaz
@@ -27,10 +30,12 @@ from src.gui.ortak_durum import ortak_durum, hasta_var_mi
 # Minimax sekmesindeki derinlik seçenekleri. 20, örnek senaryolardaki en uzun
 # oyundan büyük olduğu için tam oyun ağacını kapsar.
 DERINLIK_SECENEKLERI = ("1", "2", "3", "4", "6", "20")
+TAM_AGAC_DERINLIGI = 20  # en büyük seçenek; grafikte daha derine bakılmaz
 
 # Minimax sekmesindeki kutular (fonksiyonların ulaşabilmesi için burada tutulur).
 minimax_kutulari = {}
 minimax_sonuc_kutusu = None
+minimax_grafik_tuvali = None  # FigureCanvasTkAgg; matplotlib yoksa None kalır
 
 # Bulanık Mantık sekmesinin sonuç kutusu.
 bulanik_sonuc_kutusu = None
@@ -228,26 +233,62 @@ def minimax_sonucu_olustur(senaryo_adi, derinlik):
     }
 
 
+def derinlige_gore_dugum_sayilari(senaryo_adi):
+    """Senaryoda her derinlik sınırı için iki algoritmanın gezdiği düğüm sayısını döndürür.
+
+    Dönüş: {"derinlikler": [1, 2, ...], "minimax": [...], "alfa_beta": [...]}.
+    1'den başlar ve oyun ağacının tamamının gezildiği ilk derinlikte durur; daha derin
+    sınırlar aynı sonucu verir. Geçersiz senaryo adı KeyError verir.
+    """
+    durum = get_scenarios()[senaryo_adi]
+    tam_agac_dugumu = compare_algorithms(durum, TAM_AGAC_DERINLIGI)["minimax"]["visited_nodes"]
+
+    veriler = {"derinlikler": [], "minimax": [], "alfa_beta": []}
+    for derinlik in range(1, TAM_AGAC_DERINLIGI + 1):
+        karsilastirma = compare_algorithms(durum, derinlik)
+        veriler["derinlikler"].append(derinlik)
+        veriler["minimax"].append(karsilastirma["minimax"]["visited_nodes"])
+        veriler["alfa_beta"].append(karsilastirma["alpha_beta"]["visited_nodes"])
+        if karsilastirma["minimax"]["visited_nodes"] == tam_agac_dugumu:
+            break  # Bu derinlikte oyun ağacının tamamı gezildi.
+    return veriler
+
+
 def minimax_karsilastir():
-    """Düğmeye basılınca: seçilen senaryo ve derinlikle iki algoritmayı karşılaştırır."""
+    """Düğmeye basılınca: seçilen senaryo ve derinlikle iki algoritmayı karşılaştırır,
+    sonucu yazar ve derinlik grafiğini günceller."""
     senaryo_adi = minimax_kutulari["senaryo"].get()
     derinlik_yazisi = minimax_kutulari["derinlik"].get()
 
     try:
-        sonuc = minimax_sonucu_olustur(senaryo_adi, int(derinlik_yazisi))
+        derinlik = int(derinlik_yazisi)
+        sonuc = minimax_sonucu_olustur(senaryo_adi, derinlik)
+        veriler = derinlige_gore_dugum_sayilari(senaryo_adi)
     except (KeyError, TypeError, ValueError) as hata:
         metin_kutusuna_yaz(minimax_sonuc_kutusu, "Hata: " + str(hata))
+        grafikler.bilgi_mesaji_ciz(
+            minimax_grafik_tuvali, grafikler.DERINLIK_GRAFIGI_BASLIGI,
+            "Karşılaştırma yapılamadı: " + str(hata),
+        )
         return
 
     metin_kutusuna_yaz(minimax_sonuc_kutusu, sozlugu_yaziya_cevir(sonuc))
+    grafikler.derinlik_grafigini_ciz(
+        minimax_grafik_tuvali, veriler["derinlikler"], veriler["minimax"],
+        veriler["alfa_beta"], derinlik, senaryo_adi,
+    )
 
 
 def minimax_sekmesi_olustur(notebook):
-    """Minimax / Alfa-Beta sekmesinin çerçevesini oluşturup döndürür."""
-    global minimax_sonuc_kutusu
+    """Minimax / Alfa-Beta sekmesinin çerçevesini oluşturup döndürür.
+
+    Yerleşim: üstte açıklama ve seçim kutuları; altta solda sonuç yazısı, sağda derinlik grafiği.
+    """
+    global minimax_sonuc_kutusu, minimax_grafik_tuvali
 
     sekme = ttk.Frame(notebook, padding=10)
-    sekme.columnconfigure(0, weight=1)
+    sekme.columnconfigure(0, weight=1)   # sonuç yazısı
+    sekme.columnconfigure(1, weight=3)   # grafik
     sekme.rowconfigure(2, weight=1)
 
     aciklama = (
@@ -255,10 +296,10 @@ def minimax_sekmesi_olustur(notebook):
         "aynı derinlikte en iyi hamle, değer ve gezilen düğüm sayısı karşılaştırması. "
         "Hasta bilgisi kullanmaz. Gerçek modül: src/adversarial/."
     )
-    ttk.Label(sekme, text=aciklama, wraplength=900).grid(row=0, column=0, sticky="w")
+    ttk.Label(sekme, text=aciklama, wraplength=900).grid(row=0, column=0, columnspan=2, sticky="w")
 
     ust = ttk.Frame(sekme)
-    ust.grid(row=1, column=0, sticky="w", pady=(8, 0))
+    ust.grid(row=1, column=0, columnspan=2, sticky="w", pady=(8, 0))
 
     senaryo_adlari = list(get_scenarios())
     ttk.Label(ust, text="Senaryo:").grid(row=0, column=0)
@@ -275,8 +316,15 @@ def minimax_sekmesi_olustur(notebook):
 
     ttk.Button(ust, text="Karşılaştır", command=minimax_karsilastir).grid(row=0, column=4)
 
-    minimax_sonuc_kutusu = tk.Text(sekme, height=20, wrap="word", font=("Consolas", 10), state="disabled")
-    minimax_sonuc_kutusu.grid(row=2, column=0, sticky="nsew", pady=(8, 0))
+    minimax_sonuc_kutusu = tk.Text(sekme, width=40, height=20, wrap="word", font=("Consolas", 10), state="disabled")
+    minimax_sonuc_kutusu.grid(row=2, column=0, sticky="nsew", pady=(8, 0), padx=(0, 8))
+
+    minimax_grafik_tuvali, grafik_alani = grafikler.grafik_alani_olustur(sekme, 6.6, 4.6)
+    grafik_alani.grid(row=2, column=1, sticky="nsew", pady=(8, 0))
+    grafikler.bilgi_mesaji_ciz(
+        minimax_grafik_tuvali, grafikler.DERINLIK_GRAFIGI_BASLIGI,
+        "Derinliğe göre karşılaştırma için 'Karşılaştır' düğmesine basın.",
+    )
 
     return sekme
 
