@@ -3,7 +3,7 @@
 Sekmeler:
     1. Hasta Girişi / Kural Karar  (kural tabanı + çıkarım zinciri adımı)
     2. Arama                       (BFS, DFS, UCS, Greedy, A*)
-    3. Ajan / PEAS                 (sahte veri)
+    3. Ajan / PEAS                 (gerçek belge: docs/PEAS_ORTAM.md)
     4. Minimax / Alfa-Beta         (gerçek modül: src/adversarial/)
     5. Bulanık Mantık              (gerçek modül: src/fuzzy/)
 
