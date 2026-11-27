@@ -6,9 +6,8 @@ Minimax / Alfa-Beta sekmesi GERÇEK modülü kullanır: src/adversarial/comparis
 Bulanık Mantık sekmesi GERÇEK modülü kullanır: src/fuzzy/controller.py
 (evaluate_fuzzy_triage).
 
-Ajan/PEAS modülü henüz main dalına birleştirilmediği için bu sekme
-src/gui/sahte_moduller.py içindeki sahte fonksiyonu çağırır. Gerçek modül hazır
-olunca yalnızca sahte_moduller.py içindeki ilgili fonksiyon değiştirilecek.
+Ajan / PEAS sekmesi PEAS tanımlarını sistem seviyesi PEAS belgesinden
+(docs/PEAS_ORTAM.md) src/gui/peas_belgesi.py ile her seferinde okur; sahte veri yoktur.
 
 Ajan/PEAS ve Bulanık Mantık sekmeleri hasta bilgisine ihtiyaç duyar. Bu bilgi
 Hasta Girişi sekmesinde "Analiz Et" yapılınca src/gui/ortak_durum.py içine
@@ -20,7 +19,8 @@ import tkinter as tk
 
 from src.adversarial.comparison import compare_algorithms, get_scenarios
 from src.fuzzy.controller import evaluate_fuzzy_triage
-from src.gui.sahte_moduller import ajan_peas_calistir
+from src.gui.peas_belgesi import PEAS_BELGE_YOLU, peas_bilgisini_oku
+from src.gui.hasta_girisi_sekmesi import KARAR_ADLARI
 from src.gui.yazi_yardimci import sozlugu_yaziya_cevir, metin_kutusuna_yaz
 from src.gui.ortak_durum import ortak_durum, hasta_var_mi
 
@@ -57,46 +57,141 @@ HASTA_YOK_MESAJI = (
 )
 
 
-def sahte_sekme_olustur(notebook, aciklama, calistir_fonksiyonu, hasta_gerekli):
-    """Açıklama, bir düğme ve sonuç kutusu olan basit bir sekme çerçevesi döndürür.
+# Ajan / PEAS sekmesi: okunacak belge (testler başka bir dosya gösterebilsin diye değişken)
+# ve sonuç kutusu.
+ajan_belge_yolu = PEAS_BELGE_YOLU
+ajan_sonuc_kutusu = None
 
-    calistir_fonksiyonu: sözlük döndüren (şimdilik sahte) modül fonksiyonu.
-    hasta_gerekli: True ise fonksiyon (olgular, karar_olgulari) ile çağrılır,
-                   False ise argümansız çağrılır.
+# Ajanın sensörlerinden gelen hasta olgularının (patient_to_facts anahtarları) ekrandaki adları.
+ALGI_ADLARI = {
+    "age": "Yaş",
+    "temperature": "Vücut sıcaklığı",
+    "heart_rate": "Nabız",
+    "systolic_bp": "Sistolik tansiyon",
+    "diastolic_bp": "Diyastolik tansiyon",
+    "pain_level": "Ağrı düzeyi",
+    "chest_pain": "Göğüs ağrısı",
+    "lab.glucose": "Glukoz",
+    "lab.crp": "CRP",
+    "lab.troponin_positive": "Troponin pozitif",
+}
+
+
+def peas_yazisi_olustur(bilgi):
+    """peas_bilgisini_oku sonucunu (belgedeki PEAS, ortam ve karar zinciri) yazıya çevirir."""
+    satirlar = []
+    satirlar.append("=== PEAS ANALİZİ: " + bilgi["ajan"] + " ===")
+    satirlar.append("Kaynak belge: docs/PEAS_ORTAM.md")
+    for harf in ("P", "E", "A", "S"):
+        boyut = bilgi["peas"][harf]
+        satirlar.append("")
+        satirlar.append(boyut["ad"] + ":")
+        satirlar.append("  " + boyut["tanim"])
+
+    satirlar.append("")
+    satirlar.append("=== ORTAM KARAKTERİZASYONU ===")
+    if bilgi["ortam_ozellikleri"]:
+        for ozellik, aciklama in bilgi["ortam_ozellikleri"]:
+            satirlar.append("  " + ozellik + ": " + aciklama)
+    else:
+        satirlar.append("  - belgede bulunamadı")
+
+    satirlar.append("")
+    satirlar.append("=== KARAR ZİNCİRİ (eyleyicilerin devreye giriş sırası) ===")
+    if bilgi["karar_zinciri"]:
+        for sira, adim in enumerate(bilgi["karar_zinciri"], start=1):
+            satirlar.append("  " + str(sira) + ". " + adim)
+    else:
+        satirlar.append("  - belgede bulunamadı")
+    return "\n".join(satirlar)
+
+
+def hasta_ajan_yazisi_olustur():
+    """Ortak durumdaki hastayı ajanın sensör girdisi ve eyleyici çıktısı olarak yazıya çevirir.
+
+    Hasta yoksa Hasta Girişi sekmesinde analiz yapılması gerektiğini söyler.
     """
+    satirlar = ["=== BU HASTA İÇİN AJAN DÖNGÜSÜ ==="]
+    if not hasta_var_mi():
+        satirlar.append(HASTA_YOK_MESAJI)
+        return "\n".join(satirlar)
+
+    olgular = ortak_durum["olgular"]
+    satirlar.append("S — Sensörlerden algılanan hasta verileri (Hasta Girişi sekmesi):")
+    for anahtar, ad in ALGI_ADLARI.items():
+        if anahtar in olgular:
+            satirlar.append("  - " + ad + ": " + str(olgular[anahtar]))
+        else:
+            satirlar.append("  - " + ad + ": bilinmiyor (ölçülmedi)")
+    for anahtar in olgular:
+        if anahtar not in ALGI_ADLARI:
+            satirlar.append("  - " + anahtar + ": " + str(olgular[anahtar]))
+
+    satirlar.append("")
+    satirlar.append("A — Eyleyici çıktıları (karar zincirinin bu hasta için ürettikleri):")
+
+    # 1. eylem: aciliyet derecesi atamak (Modül 5, bulanık triyaj).
+    try:
+        bulanik = evaluate_fuzzy_triage(ortak_durum["hasta"])
+        seviye = bulanik["urgency_level"]
+        aciliyet = ACILIYET_ADLARI.get(seviye, seviye) + " (" + seviye + ")"
+        if bulanik["urgency_score"] is not None:
+            aciliyet = aciliyet + ", skor " + str(bulanik["urgency_score"]) + " / 100"
+    except (TypeError, ValueError) as hata:
+        aciliyet = "hesaplanamadı (" + str(hata) + ")"
+    satirlar.append("  - Aciliyet derecesi (Modül 5, bulanık triyaj): " + aciliyet)
+
+    # 2. eylem: ön tanı / risk uyarısı (Modül 4, kural tabanlı çıkarım).
+    karar = (ortak_durum["karar_olgulari"] or {}).get("decision.review_level")
+    if karar is None:
+        karar_yazisi = "üretilemedi (girilen değerlerle hiçbir nihai kural sağlanmadı)"
+    else:
+        karar_yazisi = KARAR_ADLARI.get(karar, karar) + " (" + karar + ")"
+    satirlar.append("  - Ön tanı / inceleme düzeyi (Modül 4, kural tabanı): " + karar_yazisi)
+    satirlar.append("  - Açıklama zinciri: Hasta Girişi / Kural Karar sekmesinde gösterilir.")
+    satirlar.append("  - Kaynak tahsisi ve rota: Minimax / Alfa-Beta ve Arama sekmelerinde çalıştırılır.")
+    return "\n".join(satirlar)
+
+
+def ajan_peas_goster():
+    """Düğmeye basılınca: PEAS belgesini okur, hastayla ilişkilendirip sonuç kutusuna yazar."""
+    try:
+        bilgi = peas_bilgisini_oku(ajan_belge_yolu)
+    except (OSError, ValueError) as hata:
+        metin_kutusuna_yaz(ajan_sonuc_kutusu, "Hata: PEAS belgesi okunamadı: " + str(hata))
+        return
+
+    yazi = peas_yazisi_olustur(bilgi) + "\n\n" + hasta_ajan_yazisi_olustur()
+    yazi = yazi + "\n\nBu çıktı eğitim simülasyonudur; tıbbi tanı veya tedavi önerisi değildir."
+    metin_kutusuna_yaz(ajan_sonuc_kutusu, yazi)
+
+
+def ajan_sekmesi_olustur(notebook):
+    """Ajan / PEAS sekmesinin çerçevesini oluşturup döndürür."""
+    global ajan_sonuc_kutusu
+
     sekme = ttk.Frame(notebook, padding=10)
     sekme.columnconfigure(0, weight=1)
     sekme.rowconfigure(2, weight=1)
 
-    ttk.Label(sekme, text=aciklama, wraplength=700).grid(row=0, column=0, sticky="w")
+    aciklama = (
+        "Ajan / PEAS: Sistemin bütününü temsil eden ajanın başarı ölçütü, ortamı, eyleyicileri "
+        "ve sensörleri (kaynak: docs/PEAS_ORTAM.md). Hasta Girişi sekmesinde analiz edilen "
+        "hasta, ajanın sensör girdisi ve eyleyici çıktısı olarak gösterilir."
+    )
+    ttk.Label(sekme, text=aciklama, wraplength=900).grid(row=0, column=0, sticky="w")
 
-    sonuc_kutusu = tk.Text(sekme, height=20, wrap="word", font=("Consolas", 10), state="disabled")
-    sonuc_kutusu.grid(row=2, column=0, sticky="nsew", pady=(8, 0))
-
-    def calistir():
-        if hasta_gerekli:
-            if not hasta_var_mi():
-                metin_kutusuna_yaz(sonuc_kutusu, HASTA_YOK_MESAJI)
-                return
-            sonuc = calistir_fonksiyonu(ortak_durum["olgular"], ortak_durum["karar_olgulari"])
-        else:
-            sonuc = calistir_fonksiyonu()
-        metin_kutusuna_yaz(sonuc_kutusu, sozlugu_yaziya_cevir(sonuc))
-
-    ttk.Button(sekme, text="Çalıştır (örnek veri)", command=calistir).grid(
+    ttk.Button(sekme, text="Çalıştır", command=ajan_peas_goster).grid(
         row=1, column=0, sticky="w", pady=(8, 0)
     )
 
+    ajan_sonuc_kutusu = tk.Text(sekme, height=20, wrap="word", font=("Consolas", 10), state="disabled")
+    ajan_sonuc_kutusu.grid(row=2, column=0, sticky="nsew", pady=(8, 0))
+
+    # Sekme açılır açılmaz PEAS tanımları görünsün (hasta yoksa uyarı da görünür).
+    ajan_peas_goster()
+
     return sekme
-
-
-def ajan_sekmesi_olustur(notebook):
-    aciklama = (
-        "Ajan / PEAS: Ajanın performans ölçütü, çevresi, eyleyicileri ve algılayıcıları. "
-        "Hasta Girişi sekmesindeki hasta bilgisini algılar. "
-        "(Modül henüz bağlı değil, örnek veri gösterilir.)"
-    )
-    return sahte_sekme_olustur(notebook, aciklama, ajan_peas_calistir, True)
 
 
 def minimax_sonucu_olustur(senaryo_adi, derinlik):
