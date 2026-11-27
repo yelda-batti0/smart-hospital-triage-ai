@@ -83,7 +83,7 @@ INPUT_VARIABLES: dict[str, dict] = {
         "terms": {
             "hipotermi": ("trapezoidal", (30.0, 30.0, 35.0, 36.2)),
             "normal": ("triangular", (35.8, 36.8, 37.8)),
-            "tam_normal": ("trapezoidal", (36.2, 36.5, 37.1, 37.4)),
+            "tam_normal": ("trapezoidal", (36.15, 36.5, 37.1, 37.45)),
             "hafif_ates": ("triangular", (37.4, 38.2, 39.2)),
             "yuksek_ates": ("trapezoidal", (38.8, 39.8, 45.0, 45.0)),
         },
@@ -95,7 +95,7 @@ INPUT_VARIABLES: dict[str, dict] = {
         "terms": {
             "bradikardi": ("trapezoidal", (20.0, 20.0, 50.0, 62.0)),
             "normal": ("triangular", (55.0, 78.0, 105.0)),
-            "tam_normal": ("trapezoidal", (62.0, 68.0, 90.0, 95.0)),
+            "tam_normal": ("trapezoidal", (61.5, 68.0, 90.0, 95.5)),
             "tasikardi": ("trapezoidal", (95.0, 115.0, 250.0, 250.0)),
         },
     },
@@ -106,7 +106,7 @@ INPUT_VARIABLES: dict[str, dict] = {
         "terms": {
             "hipotansiyon": ("trapezoidal", (40.0, 40.0, 85.0, 98.0)),
             "normal": ("triangular", (90.0, 118.0, 145.0)),
-            "tam_normal": ("trapezoidal", (98.0, 105.0, 130.0, 138.0)),
+            "tam_normal": ("trapezoidal", (97.5, 105.0, 130.0, 138.5)),
             "hipertansiyon": ("trapezoidal", (138.0, 160.0, 300.0, 300.0)),
         },
     },
@@ -116,7 +116,7 @@ INPUT_VARIABLES: dict[str, dict] = {
         "max": 10.0,
         "terms": {
             "hafif": ("trapezoidal", (0.0, 0.0, 2.0, 4.0)),
-            "tam_hafif": ("trapezoidal", (0.0, 0.0, 2.0, 3.0)),
+            "tam_hafif": ("trapezoidal", (0.0, 0.0, 2.0, 3.2)),
             "orta": ("triangular", (3.0, 5.0, 7.5)),
             "siddetli": ("trapezoidal", (6.5, 8.0, 10.0, 10.0)),
         },

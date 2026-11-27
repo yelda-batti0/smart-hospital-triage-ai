@@ -161,13 +161,28 @@ def test_evaluate_fuzzy_triage_scenarios() -> None:
     assert borderline_htn_with_zero_pain["urgency_score"] == 70.56
     assert borderline_htn_with_zero_pain["urgency_level"] == "high"
 
-    # 5. Tüm vital bulgular eksik veya yalnızca kısmi normal bulgular -> insufficient_data
+    # 5. Tüm vital bulgular eksik -> insufficient_data
     empty_vitals_patient = PatientData(age=40)
     res_empty = evaluate_fuzzy_triage(empty_vitals_patient)
     assert res_empty["urgency_score"] is None
     assert res_empty["urgency_level"] == "insufficient_data"
     assert res_empty["fired_rules"] == []
     assert res_empty["used_inputs"] == []
+
+
+def test_boundary_normal_pain_three_no_dead_zone() -> None:
+    """Sınır noktada (ağrı=3, gerisi normal) üyelik deliğine düşmeden low üretildiğini doğrular."""
+    patient = PatientData(
+        age=35,
+        temperature=36.8,
+        heart_rate=78,
+        systolic_bp=118,
+        pain_level=3,
+    )
+    result = evaluate_fuzzy_triage(patient)
+    assert result["urgency_score"] is not None
+    assert result["urgency_level"] == "low"
+    assert any(rule["id"] == "FR01" for rule in result["fired_rules"])
 
 
 def test_patient_immutability_and_type_check() -> None:

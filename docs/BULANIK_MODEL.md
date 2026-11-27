@@ -39,16 +39,17 @@ fonksiyon tercih edilmiştir.
 ## 3. Giriş ve Çıkış Evren Kümeleri
 
 Tüm giriş sınırları `src.rules.patient_model.PatientData` doğrulama sınırlarıyla
-birebir uyumludur. `FR01` düşük aciliyet kuralının anormal bulgularla birlikte
-ateşlenmesini önlemek için, anormal kümelerin başladığı sınırlarda sona eren
-ayrı `tam_normal` ve `tam_hafif` terimleri tanımlanmıştır.
+birebir uyumludur. `FR01` düşük aciliyet kuralının sınır noktalarında (`36.2`,
+`37.4`, `62`, `95`, `98`, `138`, `3`) sıfır üyelik deliğine düşmemesi ve aynı
+zamanda belirgin anormalliklerle (ör. `tansiyon=140`) çakışmaması için `tam_normal`
+ve `tam_hafif` omuzları sınır noktalarının çok hafif dışına konumlandırılmıştır.
 
 | Değişken | Birim | Evren Sınırı | Dilsel Terimler ve Parametreler |
 |---|---|---|---|
-| `temperature` | °C | 30.0–45.0 | `hipotermi`: yamuk(30, 30, 35, 36.2), `normal`: üçgen(35.8, 36.8, 37.8), `tam_normal`: yamuk(36.2, 36.5, 37.1, 37.4), `hafif_ates`: üçgen(37.4, 38.2, 39.2), `yuksek_ates`: yamuk(38.8, 39.8, 45, 45) |
-| `heart_rate` | bpm | 20–250 | `bradikardi`: yamuk(20, 20, 50, 62), `normal`: üçgen(55, 78, 105), `tam_normal`: yamuk(62, 68, 90, 95), `tasikardi`: yamuk(95, 115, 250, 250) |
-| `systolic_bp` | mmHg | 40–300 | `hipotansiyon`: yamuk(40, 40, 85, 98), `normal`: üçgen(90, 118, 145), `tam_normal`: yamuk(98, 105, 130, 138), `hipertansiyon`: yamuk(138, 160, 300, 300) |
-| `pain_level` | 0–10 | 0–10 | `hafif`: yamuk(0, 0, 2, 4), `tam_hafif`: yamuk(0, 0, 2, 3), `orta`: üçgen(3, 5, 7.5), `siddetli`: yamuk(6.5, 8, 10, 10) |
+| `temperature` | °C | 30.0–45.0 | `hipotermi`: yamuk(30, 30, 35, 36.2), `normal`: üçgen(35.8, 36.8, 37.8), `tam_normal`: yamuk(36.15, 36.5, 37.1, 37.45), `hafif_ates`: üçgen(37.4, 38.2, 39.2), `yuksek_ates`: yamuk(38.8, 39.8, 45, 45) |
+| `heart_rate` | bpm | 20–250 | `bradikardi`: yamuk(20, 20, 50, 62), `normal`: üçgen(55, 78, 105), `tam_normal`: yamuk(61.5, 68.0, 90.0, 95.5), `tasikardi`: yamuk(95, 115, 250, 250) |
+| `systolic_bp` | mmHg | 40–300 | `hipotansiyon`: yamuk(40, 40, 85, 98), `normal`: üçgen(90, 118, 145), `tam_normal`: yamuk(97.5, 105.0, 130.0, 138.5), `hipertansiyon`: yamuk(138, 160, 300, 300) |
+| `pain_level` | 0–10 | 0–10 | `hafif`: yamuk(0, 0, 2, 4), `tam_hafif`: yamuk(0.0, 0.0, 2.0, 3.2), `orta`: üçgen(3, 5, 7.5), `siddetli`: yamuk(6.5, 8, 10, 10) |
 | `urgency` *(Çıkış)* | Puan | 0–100 | `dusuk`: yamuk(0, 0, 18, 32), `orta`: üçgen(25, 45, 62), `yuksek`: üçgen(55, 72, 86), `kritik`: yamuk(82, 92, 100, 100) |
 
 ## 4. Mamdani Çıkarımı, Centroid Durulaştırma ve Sınıflandırma Eşikleri
