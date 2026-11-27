@@ -28,26 +28,40 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-Python sürümü: **3.11** (herkes aynı sürümü kullanır).
+Python sürümü: **3.11 veya üzeri**. Geliştirme 3.11 hedeflenerek yapıldı, 3.14 üzerinde de test edildi.
 
 ## Çalıştırma
 
+Arayüzü açmak için:
+
 ```
 python main.py
+```
+
+Testleri çalıştırmak için:
+
+```
+python -m pytest tests/
+```
+
+Minimax ile Alfa-Beta karşılaştırma tablosunu terminalde görmek için:
+
+```
+python -m src.adversarial.comparison
 ```
 
 ## Klasör Yapısı
 
 | Klasör | İçerik | Sorumlu |
 |--------|--------|---------|
-| `src/agent/` | PEAS, ortam, ajan tanımı | Rol 2 |
-| `src/search/` | Graf, bilgisiz ve bilgili arama | Rol 2, 3, 4 |
-| `src/adversarial/` | Minimax, Alfa-Beta | Rol 5, 6 |
-| `src/rules/` | Kural tabanı, çıkarım ve açıklama | Rol 7, 8 |
-| `src/fuzzy/` | Bulanık denetleyici | Rol 9 |
-| `src/gui/` | Arayüz | Rol 10 |
+| `src/agent/` | PEAS ve ortam tanımı (belge: `docs/PEAS_SISTEM.md`) | Rol 1, 2 |
+| `src/search/` | Hastane grafı, bilgisiz arama (BFS/DFS/UCS), bilgili arama (Greedy/A*) | Rol 2, 3, 4 |
+| `src/adversarial/` | Kaynak paylaşım oyunu, Minimax, Alfa-Beta, karşılaştırma | Rol 5, 6 |
+| `src/rules/` | Hasta modeli, kural tabanı, çıkarım motoru, açıklama | Rol 7, 8 |
+| `src/fuzzy/` | Bulanık triyaj denetleyicisi (üyelik, Mamdani, centroid) | Rol 9 |
+| `src/gui/` | 5 sekmeli Tkinter arayüzü | Rol 10 |
 | `tests/` | Modül testleri | Herkes |
-| `docs/` | Rapor, PEAS, arayüz sözleşmeleri | Rol 1 + herkes |
+| `docs/` | Teknik belgeler, PEAS, arayüz sözleşmeleri | Rol 1 + herkes |
 
 ## Çalışma Kuralları
 
