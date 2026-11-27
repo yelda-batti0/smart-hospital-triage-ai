@@ -11,7 +11,7 @@ Sistem, aşağıdaki beş modülü tek bir karar zinciri altında birleştirir:
 4. Durum uzayında arama ile hedef birime rota planlama (Modül 2)
 5. Bu zincirin ajan mimarisi olarak formülasyonu (Modül 1)
 
-Sisteme bağlı navigasyon alt ajanının (numune taşıma robotu) ayrı PEAS analizi için
+Sisteme bağlı navigasyon alt ajanının (Otonom İlaç/Sedye Robotu) ayrı PEAS analizi için
 bkz. `docs/PEAS_VE_ORTAM_ANALIZI.md`. İki belgenin neden ayrı tutulduğu §3'te açıklanmıştır.
 
 ---
@@ -20,7 +20,9 @@ bkz. `docs/PEAS_VE_ORTAM_ANALIZI.md`. İki belgenin neden ayrı tutulduğu §3't
 
 | Boyut | Tanım |
 |---|---|
-| **P — Başarı Ölçütü (Performance Measure)** | Hastaya atanan aciliyet derecesinin gerçek klinik durumla tutarlı olması; özellikle yüksek riskli hastanın düşük aciliyetle sınıflandırılmaması. Ön tanının eldeki olgularla ve kural tabanıyla çelişmemesi. Kıt kaynağın (ameliyathane, yoğun bakım yatağı) en çok ihtiyaç duyan hastaya tahsis edilmesi. Her kararın hangi kurallarla üretildiğinin adım adım gösterilebilmesi. Hastanın hedef birime ulaşma süresinin en aza indirilmesi ve rota bulunamadığında bunun doğru bildirilmesi. Kararın kabul edilebilir bir süre içinde üretilmesi. |
+| **P — Başarı Ölçütü (Performance Measure)** | Hastaya atanan aciliyet derecesinin gerçek klinik durumla tutarlı olması; özellikle yüksek riskli hastanın düşük aciliyetle sınıflandırılmaması. Ön tanının eldeki olgularla ve kural tabanıyla çelişmemesi. Kıt kaynağın (ameliyathane, yoğun bakım yatağı) en çok ihtiyaç duyan hastaya tahsis edilmesi. Her kararın hangi kurallarla üretildiğinin adım adım gösterilebilmesi. Hastanın hedef birime ulaşma süresinin en aza indirilmesi ve rota bulunamadığında bunun doğru bildirilmesi. Kararın kabul edilebilir bir süre içinde üretilmesi. A* ile bulunan rotanın maliyetinin UCS'nin bulduğu optimal maliyetle aynı olması (ACIL→LAB için 60 s).
+Alfa-Beta'nın Minimax ile aynı hamleyi, daha az düğüm genişleterek bulması (örnek senaryoda 17'ye karşı 31 düğüm).
+Bulanık denetleyicinin ölçüm eksikken karar uydurmaması; eksik girdilerin missing_inputs ile raporlanması. |
 | **E — Ortam (Environment)** | Tek katlı hastane yerleşkesi: acil servis, laboratuvar, ameliyathane, yoğun bakım ünitesi, koridor kavşakları ve malzeme deposu. Yerleşke içinde geçişe açık veya kapalı koridorlar bulunur. Ortamda belirsiz zamanlarda gelen hastalar, sınırlı sayıda kritik kaynak ve aynı kaynakları talep eden ikinci bir karar verici (Planlı Operasyon Yönetimi) yer alır. |
 | **A — Eyleyiciler (Actuators)** | Hastaya sayısal aciliyet derecesi atamak. Ön tanı ve risk uyarısı üretmek. Karara dayanak oluşturan kural zincirini açıklama olarak sunmak. Kıt kaynağı taraflardan birine tahsis etmek. Tahsis edilen kaynağın haritadaki karşılığını hedef düğüm olarak belirleyip rota isteği oluşturmak. Üretilen bütün sonuçları kullanıcı arayüzünde göstermek. |
 | **S — Sensörler / Girdiler (Sensors)** | Hasta verileri: yaş, vücut sıcaklığı, nabız, tansiyon, ağrı seviyesi, göğüs ağrısı bilgisi ve tahlil sonuçları. Kaynak durumu: boş ameliyathane ve yoğun bakım yatağı sayısı. Harita verisi: düğümler, koordinatlar, bağlantı süreleri ve kapalı koridor bilgisi. Hastanın mevcut konumu. Bu girdiler simülasyon verileri ve kullanıcı arayüzü üzerinden sağlanır. |
