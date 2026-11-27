@@ -41,8 +41,11 @@ def bolumu_bul(metin, baslik_basi):
 
 
 def kalin_yaziyi_temizle(yazi):
-    """Markdown kalın/italik yazı işaretlerini (** ve *) siler ve boşlukları kırpar."""
-    return yazi.replace("*", "").strip()
+    """Markdown kalın yazı işaretlerini (**) siler ve boşlukları kırpar.
+
+    Tek yıldız silinmez; böylece "A*" gibi algoritma adları bozulmaz.
+    """
+    return yazi.replace("**", "").strip()
 
 
 def tablo_satirlarini_ayikla(satirlar):

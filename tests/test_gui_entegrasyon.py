@@ -858,6 +858,18 @@ class PeasBelgesiTesti(unittest.TestCase):
         self.assertEqual(bilgi["ortam_ozellikleri"], [("Gözlemlenebilirlik", "Tam. Deneme gerekçesi.")])
         self.assertEqual(bilgi["karar_zinciri"], ["[Modül 9] Deneme adımı → deneme çıktısı"])
 
+    def test_kalin_isaretleri_silinir_tek_yildiz_korunur(self):
+        temiz = peas_belgesi.kalin_yaziyi_temizle("**Kalın başlık** ve A* ile bulunan rota")
+
+        self.assertEqual(temiz, "Kalın başlık ve A* ile bulunan rota")
+        self.assertNotIn("**", temiz)
+        self.assertIn("A*", temiz)
+        # Tablo satırından okunurken de "A*" bozulmadan kalır.
+        tablo = peas_belgesi.tablo_satirlarini_ayikla(
+            ["| Boyut | Tanım |", "|---|---|", "| **A — Eyleyiciler** | **Rota** A* ile bulunur. |"]
+        )
+        self.assertEqual(tablo, [("A — Eyleyiciler", "Rota A* ile bulunur.")])
+
     def test_olmayan_dosya_oserror_verir(self):
         with tempfile.TemporaryDirectory() as klasor:
             with self.assertRaises(OSError):
