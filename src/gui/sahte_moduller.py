@@ -31,28 +31,3 @@ def ajan_peas_calistir(olgular, karar_olgulari):
         "secilen_eylem": "Hastayı öncelikli inceleme kuyruğuna al",
     }
     return sonuc
-
-
-def bulanik_mantik_calistir(olgular, karar_olgulari):
-    """Bulanık mantık modülü için sahte sonuç.
-
-    olgular: Hasta Girişi sekmesindeki patient_to_facts çıktısı.
-    karar_olgulari: Kural kararındaki olgular (karşılaştırma için gösterilir).
-    Gerçek halinde sıcaklık ve nabız gibi değerler üyelik fonksiyonlarına girecek.
-    Şimdilik girdiler hastadan alınır, ama üyelik dereceleri ve skor sabittir.
-    """
-    sonuc = {
-        "ornek_veri": True,
-        "girdiler": {
-            "temperature": olgular.get("temperature", "bilinmiyor"),
-            "heart_rate": olgular.get("heart_rate", "bilinmiyor"),
-        },
-        "kural_tabanli_karar": karar_olgulari.get("decision.review_level", "yok"),
-        "uyelik_dereceleri": {
-            "ates": {"normal": 0.0, "yuksek": 0.8},
-            "nabiz": {"normal": 0.1, "hizli": 0.7},
-        },
-        "bulanik_risk_skoru": 0.72,
-        "bulanik_etiket": "Yüksek",
-    }
-    return sonuc

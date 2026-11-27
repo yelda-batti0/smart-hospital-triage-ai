@@ -1,5 +1,5 @@
 """GUI entegrasyon testleri (Rol 10): ortak durum, form doğrulama, çıkarım çıktıları,
-Minimax / Alfa-Beta sekmesi ve bilgili arama (Greedy, A*).
+Minimax / Alfa-Beta sekmesi, bilgili arama (Greedy, A*) ve Bulanık Mantık sekmesi.
 
 Yalnızca standart unittest kullanır. Form testleri gerçek bir Tk penceresi
 gerekir (gizli açılır); ekran yoksa bu sınıf atlanır.
@@ -16,6 +16,7 @@ except ImportError as hata:  # tkinter kurulu degilse bu dosyanin tamami atlanir
     raise unittest.SkipTest("tkinter kurulu degil: " + str(hata))
 
 from src.adversarial.comparison import compare_algorithms, get_scenarios
+from src.fuzzy.controller import evaluate_fuzzy_triage
 from src.gui import ortak_durum as ortak
 from src.gui import hasta_girisi_sekmesi as sekme
 from src.gui import diger_sekmeler as diger
@@ -610,6 +611,101 @@ class AramaSekmesiTesti(unittest.TestCase):
         self.calistir("Greedy")
 
         self.assertEqual(hospital_graph.graph, onceki)
+
+
+class BulanikSekmesiTesti(unittest.TestCase):
+    """Bulanık Mantık sekmesi: gerçek src/fuzzy/ modülü (evaluate_fuzzy_triage)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.pencere = tk_penceresi_ac()
+        cls.pencere.withdraw()
+        cls.notebook = ttk.Notebook(cls.pencere)
+        diger.bulanik_sekmesi_olustur(cls.notebook)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.pencere.destroy()
+
+    def setUp(self):
+        ortak.hasta_bilgisini_sil()
+
+    def tearDown(self):
+        ortak.hasta_bilgisini_sil()
+
+    def calistir(self, hasta=None, karar=None):
+        """Hastayı ortak duruma yazar (None ise boş bırakır), düğmeye basar, yazıyı döndürür."""
+        if hasta is not None:
+            ortak.hasta_bilgisini_kaydet(hasta, {"age": hasta.age}, karar or {})
+        diger.bulanik_mantigi_calistir()
+        return diger.bulanik_sonuc_kutusu.get("1.0", "end")
+
+    def test_sahte_bulanik_fonksiyonu_kaldirildi(self):
+        self.assertFalse(hasattr(sahte_moduller, "bulanik_mantik_calistir"))
+        self.assertTrue(hasattr(sahte_moduller, "ajan_peas_calistir"))
+
+    def test_hasta_yokken_uyari_gosterir(self):
+        yazi = self.calistir()
+
+        self.assertIn("Henüz hasta bilgisi yok", yazi)
+        self.assertIn("Analiz Et", yazi)
+        self.assertNotIn("BULANIK TRİYAJ SONUCU", yazi)
+
+    def test_tam_vital_degerlerle_gercek_sonucu_gosterir(self):
+        hasta = PatientData(age=50, temperature=39.5, heart_rate=120, systolic_bp=85, pain_level=8)
+        gercek = evaluate_fuzzy_triage(hasta)
+
+        yazi = self.calistir(hasta, {"decision.review_level": "urgent_review"})
+
+        self.assertEqual(gercek["urgency_level"], "critical")
+        self.assertEqual(gercek["missing_inputs"], [])
+        self.assertIn("Aciliyet seviyesi: Kritik (critical)", yazi)
+        self.assertIn("Aciliyet skoru: " + str(gercek["urgency_score"]) + " / 100", yazi)
+        self.assertIn("Kural tabanlı karar (karşılaştırma): urgent_review", yazi)
+        self.assertIn("ÜYELİK DERECELERİ", yazi)
+        for alan, dereceler in gercek["memberships"].items():
+            self.assertIn(alan + ":", yazi)
+            for terim, derece in dereceler.items():
+                self.assertIn(terim + ": " + str(derece), yazi)
+        for kural in gercek["fired_rules"]:
+            self.assertIn(str(kural["id"]), yazi)
+        self.assertNotIn("Karar üretilemedi", yazi)
+
+    def test_eksik_olcumde_yetersiz_veri_ve_eksik_alanlari_listeler(self):
+        hasta = PatientData(age=50, temperature=36.8)
+        gercek = evaluate_fuzzy_triage(hasta)
+
+        yazi = self.calistir(hasta)
+
+        self.assertEqual(gercek["urgency_level"], "insufficient_data")
+        self.assertEqual(gercek["missing_inputs"], ["heart_rate", "systolic_bp", "pain_level"])
+        self.assertIn("Aciliyet seviyesi: Yetersiz veri (insufficient_data)", yazi)
+        self.assertIn("Aciliyet skoru: hesaplanamadı", yazi)
+        self.assertIn("Karar üretilemedi", yazi)
+        self.assertIn("Eksik ölçümler", yazi)
+        for alan in gercek["missing_inputs"]:
+            self.assertIn("(" + alan + ")", yazi)
+        self.assertIn("Nabız (heart_rate)", yazi)
+        # Girilen ölçüm eksik listesinde değil, hesaba katılanlarda görünür.
+        eksik_bolumu = yazi.split("Eksik ölçümler")[1].split("HESABA KATILAN")[0]
+        self.assertNotIn("temperature", eksik_bolumu)
+        self.assertIn("Vücut sıcaklığı (temperature)", yazi)
+
+    def test_kismi_olcumle_karar_varsa_eksikler_ayrica_gosterilir(self):
+        hasta = PatientData(age=50, pain_level=5)
+        gercek = evaluate_fuzzy_triage(hasta)
+
+        yazi = self.calistir(hasta)
+
+        self.assertNotEqual(gercek["urgency_level"], "insufficient_data")
+        self.assertIn("Aciliyet skoru: " + str(gercek["urgency_score"]) + " / 100", yazi)
+        self.assertIn("EKSİK ÖLÇÜMLER", yazi)
+        self.assertIn("Sistolik tansiyon (systolic_bp)", yazi)
+
+    def test_sonuc_kutusu_salt_okunurdur(self):
+        self.calistir(PatientData(age=50, temperature=36.8))
+
+        self.assertEqual(str(diger.bulanik_sonuc_kutusu.cget("state")), "disabled")
 
 
 if __name__ == "__main__":

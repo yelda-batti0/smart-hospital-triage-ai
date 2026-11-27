@@ -5,7 +5,7 @@ Sekmeler:
     2. Arama                       (BFS, DFS, UCS, Greedy, A*)
     3. Ajan / PEAS                 (sahte veri)
     4. Minimax / Alfa-Beta         (gerçek modül: src/adversarial/)
-    5. Bulanık Mantık              (sahte veri)
+    5. Bulanık Mantık              (gerçek modül: src/fuzzy/)
 
 Çalıştırma (proje kök klasöründen):
     python -m src.gui.ana_pencere
