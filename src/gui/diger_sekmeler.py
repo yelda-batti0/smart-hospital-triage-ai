@@ -291,6 +291,23 @@ def olcum_listesi_yaz(alan_adlari):
     return satirlar
 
 
+def aktif_uyelikleri_ayikla(uyelikler):
+    """Üyelik derecelerinden yalnızca 0'dan büyük olanları bırakır.
+
+    uyelikler: {"temperature": {"normal": 1.0, "hipotermi": 0.0, ...}, ...}
+    Hiç aktif terimi kalmayan ölçüm sonuçtan tamamen çıkarılır; hiçbiri kalmazsa {} döner.
+    """
+    aktifler = {}
+    for alan, dereceler in uyelikler.items():
+        alan_aktifleri = {}
+        for terim, derece in dereceler.items():
+            if derece > 0:
+                alan_aktifleri[terim] = derece
+        if alan_aktifleri:
+            aktifler[alan] = alan_aktifleri
+    return aktifler
+
+
 def bulanik_sonuc_yazisi_olustur(sonuc, kural_karari):
     """evaluate_fuzzy_triage sonucunu ekranda gösterilecek Türkçe yazıya çevirir.
 
@@ -325,11 +342,12 @@ def bulanik_sonuc_yazisi_olustur(sonuc, kural_karari):
         satirlar.extend(olcum_listesi_yaz(sonuc["missing_inputs"]))
 
     satirlar.append("")
-    satirlar.append("=== ÜYELİK DERECELERİ ===")
-    if sonuc["memberships"]:
-        satirlar.append(sozlugu_yaziya_cevir(sonuc["memberships"], 1))
+    satirlar.append("=== AKTİF ÜYELİK DERECELERİ (yalnızca 0'dan büyük olanlar) ===")
+    aktif_uyelikler = aktif_uyelikleri_ayikla(sonuc["memberships"])
+    if aktif_uyelikler:
+        satirlar.append(sozlugu_yaziya_cevir(aktif_uyelikler, 1))
     else:
-        satirlar.append("  - yok")
+        satirlar.append("  - Aktif üyelik derecesi yok (tüm dereceler 0).")
 
     satirlar.append("")
     satirlar.append("=== ATEŞLENEN BULANIK KURALLAR ===")

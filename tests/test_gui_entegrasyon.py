@@ -43,6 +43,22 @@ def tk_penceresi_ac():
     raise unittest.SkipTest("Tk penceresi açılamadı (ekran yok): " + str(son_hata)[:80])
 
 
+def bolum_satirlari(yazi, baslik_basi):
+    """Ekrandaki yazıda baslik_basi ile başlayan ilk satırdan sonraki satırları, ilk boş
+    satıra kadar (kırpılmış hâlde) döndürür. Başlık bulunamazsa boş liste döner."""
+    satirlar = []
+    basladi = False
+    for satir in yazi.splitlines():
+        if not basladi:
+            if satir.startswith(baslik_basi):
+                basladi = True
+            continue
+        if not satir.strip():
+            break
+        satirlar.append(satir.strip())
+    return satirlar
+
+
 class OrtakDurumTesti(unittest.TestCase):
     """src/gui/ortak_durum.py: kaydetme, okuma ve silme."""
 
@@ -665,11 +681,11 @@ class BulanikSekmesiTesti(unittest.TestCase):
         self.assertIn("Aciliyet seviyesi: Kritik (critical)", yazi)
         self.assertIn("Aciliyet skoru: " + str(gercek["urgency_score"]) + " / 100", yazi)
         self.assertIn("Kural tabanlı karar (karşılaştırma): urgent_review", yazi)
-        self.assertIn("ÜYELİK DERECELERİ", yazi)
+        aktif_satirlar = bolum_satirlari(yazi, "=== AKTİF ÜYELİK DERECELERİ")
         for alan, dereceler in gercek["memberships"].items():
-            self.assertIn(alan + ":", yazi)
             for terim, derece in dereceler.items():
-                self.assertIn(terim + ": " + str(derece), yazi)
+                if derece > 0:
+                    self.assertIn(terim + ": " + str(derece), aktif_satirlar)
         for kural in gercek["fired_rules"]:
             self.assertIn(str(kural["id"]), yazi)
         self.assertNotIn("Karar üretilemedi", yazi)
@@ -704,6 +720,50 @@ class BulanikSekmesiTesti(unittest.TestCase):
         self.assertIn("Aciliyet skoru: " + str(gercek["urgency_score"]) + " / 100", yazi)
         self.assertIn("EKSİK ÖLÇÜMLER", yazi)
         self.assertIn("Sistolik tansiyon (systolic_bp)", yazi)
+
+    def test_sifir_uyelik_dereceleri_gosterilmez_yalnizca_aktifler_listelenir(self):
+        hasta = PatientData(age=50, temperature=39.5, heart_rate=120, systolic_bp=85, pain_level=8)
+        gercek = evaluate_fuzzy_triage(hasta)
+
+        satirlar = bolum_satirlari(self.calistir(hasta), "=== AKTİF ÜYELİK DERECELERİ")
+
+        # Beklenen ekran: her ölçüm için yalnızca 0'dan büyük terimler, sırası korunarak.
+        beklenen = []
+        sifir_sayisi = 0
+        for alan, dereceler in gercek["memberships"].items():
+            alan_satirlari = []
+            for terim, derece in dereceler.items():
+                if derece > 0:
+                    alan_satirlari.append(terim + ": " + str(derece))
+                else:
+                    sifir_sayisi += 1
+            if alan_satirlari:
+                beklenen.append(alan + ":")
+                beklenen.extend(alan_satirlari)
+
+        self.assertGreater(sifir_sayisi, 0)  # gerçek çıktıda filtrelenecek sıfırlar var
+        self.assertEqual(satirlar, beklenen)
+        for satir in satirlar:
+            self.assertFalse(satir.endswith(": 0.0"), satir)
+
+    def test_tum_uyelik_dereceleri_sifirsa_bilgi_satiri_yazar(self):
+        sonuc = {
+            "urgency_score": None,
+            "urgency_level": "insufficient_data",
+            "memberships": {"temperature": {"hipotermi": 0.0, "normal": 0.0}},
+            "fired_rules": [],
+            "used_inputs": ["temperature"],
+            "missing_inputs": [],
+        }
+        bilgi_satiri = ["- Aktif üyelik derecesi yok (tüm dereceler 0)."]
+
+        yazi = diger.bulanik_sonuc_yazisi_olustur(sonuc, "yok")
+
+        self.assertEqual(diger.aktif_uyelikleri_ayikla(sonuc["memberships"]), {})
+        self.assertEqual(bolum_satirlari(yazi, "=== AKTİF ÜYELİK DERECELERİ"), bilgi_satiri)
+        # Hiç vital ölçülmemiş hastada da (üyelik sözlüğü boş) aynı bilgi satırı görünür.
+        bos_hasta_yazisi = self.calistir(PatientData(age=50))
+        self.assertEqual(bolum_satirlari(bos_hasta_yazisi, "=== AKTİF ÜYELİK DERECELERİ"), bilgi_satiri)
 
     def test_sonuc_kutusu_salt_okunurdur(self):
         self.calistir(PatientData(age=50, temperature=36.8))
@@ -745,62 +805,56 @@ def gecici_belge_yaz(klasor, icerik):
 
 
 class PeasBelgesiTesti(unittest.TestCase):
-    """src/gui/peas_belgesi.py: docs/PEAS_ORTAM.md okuyucusu (Tk gerekmez)."""
+    """src/gui/peas_belgesi.py: docs/PEAS_ORTAM.md okuyucusu (Tk gerekmez).
+
+    Gerçek belgenin metni zamanla değişebileceği için ona karşı yalnızca yapısal
+    kontroller yapılır (boş olmama). Birebir içerik ve tam liste kontrolleri yalnızca
+    geçici ORNEK_PEAS_BELGESI ile yapılır.
+    """
 
     @classmethod
     def setUpClass(cls):
-        with open(peas_belgesi.PEAS_BELGE_YOLU, encoding="utf-8") as dosya:
-            cls.ham_metin = dosya.read()
         cls.bilgi = peas_belgesi.peas_bilgisini_oku()
 
-    def test_varsayilan_yol_docs_peas_belgesidir(self):
+    def test_varsayilan_yol_docs_klasorundeki_belgedir(self):
         yol = peas_belgesi.PEAS_BELGE_YOLU
 
         self.assertEqual(os.path.basename(yol), "PEAS_ORTAM.md")
         self.assertEqual(os.path.basename(os.path.dirname(yol)), "docs")
         self.assertTrue(os.path.isfile(yol))
 
-    def test_ajan_adi_belgedeki_basliktan_gelir(self):
-        self.assertEqual(self.bilgi["ajan"], "Acil Müdahale Koordinatörü")
-        self.assertIn("## 1. PEAS Analizi — " + self.bilgi["ajan"], self.ham_metin)
+    def test_gercek_belgede_ajan_adi_bos_degil(self):
+        self.assertTrue(self.bilgi["ajan"].strip())
 
-    def test_dort_peas_boyutu_belgedeki_metinle_ayni(self):
-        temiz_metin = self.ham_metin.replace("*", "")
-
-        self.assertEqual(list(self.bilgi["peas"]), ["P", "E", "A", "S"])
-        for harf, boyut in self.bilgi["peas"].items():
+    def test_gercek_belgede_dort_peas_boyutu_bos_degil(self):
+        for harf in ("P", "E", "A", "S"):
             with self.subTest(boyut=harf):
-                self.assertTrue(boyut["ad"].startswith(harf + " — "))
-                self.assertGreater(len(boyut["tanim"]), 50)
-                self.assertIn("| " + boyut["ad"] + " | " + boyut["tanim"] + " |", temiz_metin)
-                self.assertNotIn("**", boyut["tanim"])
+                self.assertIn(harf, self.bilgi["peas"])
+                self.assertTrue(self.bilgi["peas"][harf]["ad"].strip())
+                self.assertTrue(self.bilgi["peas"][harf]["tanim"].strip())
 
-    def test_peas_tanimlari_beklenen_bilesenleri_icerir(self):
-        peas = self.bilgi["peas"]
+    def test_gercek_belgede_ortam_ozellikleri_bos_degil(self):
+        self.assertGreater(len(self.bilgi["ortam_ozellikleri"]), 0)
 
-        self.assertIn("Performance Measure", peas["P"]["ad"])
-        self.assertIn("yoğun bakım", peas["E"]["tanim"])
-        self.assertIn("aciliyet derecesi atamak", peas["A"]["tanim"])
-        self.assertIn("nabız", peas["S"]["tanim"])
+    def test_gercek_belgede_karar_zinciri_bos_degil(self):
+        self.assertGreater(len(self.bilgi["karar_zinciri"]), 0)
 
-    def test_ortam_ozellikleri_ve_karar_zinciri_okunur(self):
-        ozellikler = [ad for ad, _ in self.bilgi["ortam_ozellikleri"]]
-
-        self.assertEqual(
-            ozellikler,
-            ["Gözlemlenebilirlik", "Belirlilik", "Epizodiklik", "Dinamiklik", "Ajan Sayısı", "Ayrıklık"],
-        )
-        self.assertTrue(self.bilgi["ortam_ozellikleri"][0][1].startswith("Kısmi gözlemlenebilir."))
-        self.assertEqual(len(self.bilgi["karar_zinciri"]), 5)
-        self.assertTrue(self.bilgi["karar_zinciri"][0].startswith("[Modül 5] Bulanık triyaj"))
-        self.assertTrue(self.bilgi["karar_zinciri"][-1].startswith("[Modül 10] Arayüz"))
-
-    def test_baska_belge_verilince_onun_icerigi_okunur(self):
+    def test_ornek_belgenin_icerigi_birebir_okunur(self):
         with tempfile.TemporaryDirectory() as klasor:
-            bilgi = peas_belgesi.peas_bilgisini_oku(gecici_belge_yaz(klasor, ORNEK_PEAS_BELGESI))
+            yol = gecici_belge_yaz(klasor, ORNEK_PEAS_BELGESI)
+            bilgi = peas_belgesi.peas_bilgisini_oku(yol)
 
+        self.assertEqual(bilgi["kaynak"], yol)
         self.assertEqual(bilgi["ajan"], "Deneme Ajanı")
-        self.assertEqual(bilgi["peas"]["S"]["tanim"], "Deneme sensörü.")
+        self.assertEqual(
+            bilgi["peas"],
+            {
+                "P": {"ad": "P — Başarı Ölçütü", "tanim": "Deneme başarı ölçütü."},
+                "E": {"ad": "E — Ortam", "tanim": "Deneme ortamı."},
+                "A": {"ad": "A — Eyleyiciler", "tanim": "Deneme eyleyicisi."},
+                "S": {"ad": "S — Sensörler", "tanim": "Deneme sensörü."},
+            },
+        )
         self.assertEqual(bilgi["ortam_ozellikleri"], [("Gözlemlenebilirlik", "Tam. Deneme gerekçesi.")])
         self.assertEqual(bilgi["karar_zinciri"], ["[Modül 9] Deneme adımı → deneme çıktısı"])
 
@@ -858,22 +912,25 @@ class AjanSekmesiTesti(unittest.TestCase):
         self.assertFalse(hasattr(diger, "ajan_peas_calistir"))
 
     def test_sekme_acilinca_peas_ve_hasta_uyarisi_gorunur(self):
-        self.assertIn("PEAS ANALİZİ: Acil Müdahale Koordinatörü", self.ilk_yazi)
+        self.assertIn("=== PEAS ANALİZİ: ", self.ilk_yazi)
         self.assertIn("Henüz hasta bilgisi yok", self.ilk_yazi)
 
-    def test_belgedeki_peas_tanimlari_sonuc_kutusuna_yazilir(self):
-        bilgi = peas_belgesi.peas_bilgisini_oku()
-
+    def test_gercek_belge_sonuc_kutusuna_yapisal_olarak_yazilir(self):
+        # Gerçek belgenin kelimelerine bağlı kalmamak için yalnızca bölümlerin boş olmadığına bakılır.
         yazi = self.calistir()
 
+        self.assertIn("=== PEAS ANALİZİ: ", yazi)
         self.assertIn("Kaynak belge: docs/PEAS_ORTAM.md", yazi)
         for harf in ("P", "E", "A", "S"):
             with self.subTest(boyut=harf):
-                self.assertIn(bilgi["peas"][harf]["ad"] + ":", yazi)
-                self.assertIn(bilgi["peas"][harf]["tanim"], yazi)
-        for ozellik, aciklama in bilgi["ortam_ozellikleri"]:
-            self.assertIn(ozellik + ": " + aciklama, yazi)
-        self.assertIn("1. " + bilgi["karar_zinciri"][0], yazi)
+                self.assertGreater(len(bolum_satirlari(yazi, harf + " — ")), 0)
+
+        ortam = bolum_satirlari(yazi, "=== ORTAM KARAKTERİZASYONU")
+        zincir = bolum_satirlari(yazi, "=== KARAR ZİNCİRİ")
+        self.assertGreater(len(ortam), 0)
+        self.assertGreater(len(zincir), 0)
+        self.assertNotIn("- belgede bulunamadı", ortam)
+        self.assertNotIn("- belgede bulunamadı", zincir)
         self.assertNotIn("ornek_veri", yazi)
         self.assertNotIn("**", yazi)
 
@@ -912,14 +969,27 @@ class AjanSekmesiTesti(unittest.TestCase):
 
         self.assertTrue(yazi.startswith("Hata: PEAS belgesi okunamadı"))
 
-    def test_sekme_belgeyi_her_seferinde_dosyadan_okur(self):
+    def test_ornek_belge_sonuc_kutusuna_birebir_yazilir(self):
+        # Sekme belgeyi her seferinde dosyadan okur; geçici örnek belgeyle içerik birebir denetlenir.
         with tempfile.TemporaryDirectory() as klasor:
             diger.ajan_belge_yolu = gecici_belge_yaz(klasor, ORNEK_PEAS_BELGESI)
             yazi = self.calistir()
 
-        self.assertIn("PEAS ANALİZİ: Deneme Ajanı", yazi)
-        self.assertIn("Deneme sensörü.", yazi)
-        self.assertNotIn("Acil Müdahale Koordinatörü", yazi)
+        self.assertIn("=== PEAS ANALİZİ: Deneme Ajanı ===", yazi)
+        self.assertIn("P — Başarı Ölçütü:", yazi)
+        self.assertEqual(bolum_satirlari(yazi, "P — "), ["Deneme başarı ölçütü."])
+        self.assertEqual(bolum_satirlari(yazi, "E — "), ["Deneme ortamı."])
+        self.assertEqual(bolum_satirlari(yazi, "A — "), ["Deneme eyleyicisi."])
+        self.assertEqual(bolum_satirlari(yazi, "S — "), ["Deneme sensörü."])
+        self.assertEqual(
+            bolum_satirlari(yazi, "=== ORTAM KARAKTERİZASYONU"),
+            ["Gözlemlenebilirlik: Tam. Deneme gerekçesi."],
+        )
+        self.assertEqual(
+            bolum_satirlari(yazi, "=== KARAR ZİNCİRİ"),
+            ["1. [Modül 9] Deneme adımı → deneme çıktısı"],
+        )
+        self.assertNotIn("**", yazi)
 
     def test_sonuc_kutusu_salt_okunurdur(self):
         self.calistir()
