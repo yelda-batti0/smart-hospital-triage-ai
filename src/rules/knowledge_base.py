@@ -46,9 +46,12 @@ INTERMEDIATE_FACTS = frozenset({
     "risk.age_pressure_combination",
 })
 
-# Bu tek değerli nihai alanın farklı değerleri çakışan adaylardır.
+# Her nihai alan kendi içinde tek değerlidir; farklı alanlar birlikte korunur.
 FINAL_FACT_VALUES = {
     "decision.review_level": frozenset({"priority_review", "routine_review"}),
+    "indicator.inflammatory_pattern": frozenset({"present"}),
+    "indicator.chest_troponin_pattern": frozenset({"present"}),
+    "indicator.age_low_bp_pattern": frozenset({"present"}),
 }
 
 
@@ -212,6 +215,27 @@ RULES = [
         "conclusion": {"fact": "decision.review_level", "value": "routine_review"},
         "priority": 10,
         "explanation": "Simülasyonda bu sınırlı bulgular rutin inceleme adayı üretir; diğer riskleri dışlamaz veya sağlıklı sonucu vermez.",
+    },
+    {
+        "id": "R021", "name": "Ateş, nabız ve CRP risk göstergesi",
+        "conditions": [{"field": "risk.combined_inflammation", "operator": "==", "value": True}],
+        "conclusion": {"fact": "indicator.inflammatory_pattern", "value": "present"},
+        "priority": 80,
+        "explanation": "Eğitim simülasyonunda ateş, hızlı nabız ve CRP ara göstergeleri birlikte bulunur; bu bir risk göstergesidir, klinik tanı değildir.",
+    },
+    {
+        "id": "R022", "name": "Göğüs ağrısı ve troponin risk göstergesi",
+        "conditions": [{"field": "risk.chest_lab_combination", "operator": "==", "value": True}],
+        "conclusion": {"fact": "indicator.chest_troponin_pattern", "value": "present"},
+        "priority": 100,
+        "explanation": "Eğitim simülasyonunda göğüs ağrısı ve pozitif troponin ara göstergeleri birlikte bulunur; bu bir risk göstergesidir, klinik tanı değildir.",
+    },
+    {
+        "id": "R023", "name": "İleri yaş ve düşük tansiyon risk göstergesi",
+        "conditions": [{"field": "risk.age_pressure_combination", "operator": "==", "value": True}],
+        "conclusion": {"fact": "indicator.age_low_bp_pattern", "value": "present"},
+        "priority": 90,
+        "explanation": "Eğitim simülasyonunda ileri yaş ve düşük tansiyon ara göstergeleri birlikte bulunur; bu bir risk göstergesidir, klinik tanı değildir.",
     },
 ]
 
