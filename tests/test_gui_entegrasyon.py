@@ -344,10 +344,9 @@ class FormTesti(unittest.TestCase):
         sekme.analiz_et()
 
         self.assertTrue(ortak.hasta_var_mi())
-        self.assertEqual(
-            ortak.ortak_durum["karar_olgulari"],
-            {"decision.review_level": "priority_review"},
-        )
+        karar = ortak.ortak_durum["karar_olgulari"]
+        self.assertEqual(karar["decision.review_level"], "priority_review")
+        self.assertEqual(karar.get("indicator.inflammatory_pattern"), "present")
         self.assertEqual(ortak.ortak_durum["olgular"]["age"], 70)
         self.assertEqual(ortak.ortak_durum["olgular"]["lab.crp"], 24.0)
         self.assertEqual(ortak.ortak_durum["hasta"].heart_rate, 112)
@@ -437,10 +436,9 @@ class FormTesti(unittest.TestCase):
         sekme.analiz_et()
 
         self.assertTrue(self.durum_oku().startswith("Analiz tamamlandı"))
-        self.assertEqual(
-            ortak.ortak_durum["karar_olgulari"],
-            {"decision.review_level": "priority_review"},
-        )
+        karar = ortak.ortak_durum["karar_olgulari"]
+        self.assertEqual(karar["decision.review_level"], "priority_review")
+        self.assertEqual(karar.get("indicator.inflammatory_pattern"), "present")
 
     def test_rapor_salt_okunurdur(self):
         sekme.ornek_hasta_doldur()

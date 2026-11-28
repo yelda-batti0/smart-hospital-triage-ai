@@ -19,8 +19,8 @@ from src.rules.patient_model import PatientData, patient_to_facts
 
 def test_catalog_structure_and_unique_ids():
     assert validate_knowledge_base(RULES) is None
-    assert len(RULES) == 20
-    assert [rule["id"] for rule in RULES] == [f"R{number:03}" for number in range(1, 21)]
+    assert len(RULES) == 23
+    assert [rule["id"] for rule in RULES] == [f"R{number:03}" for number in range(1, 24)]
     assert len({rule["id"] for rule in RULES}) == len(RULES)
     assert any(len(rule["conditions"]) == 1 for rule in RULES)
     assert any(len(rule["conditions"]) > 1 for rule in RULES)
@@ -133,7 +133,9 @@ def test_chaining_links_are_present(source_ids, combined_id, final_id):
 
 
 def test_terminal_candidates_allow_future_conflict_resolution():
-    terminal = [rule for rule in RULES if rule["conclusion"]["fact"] in FINAL_FACT_VALUES]
+    # Bu test mevcut inceleme düzeyi adaylarının çakışmasını korur;
+    # bağımsız indicator.* sonuçları bu alan için aday değildir.
+    terminal = [rule for rule in RULES if rule["conclusion"]["fact"] == "decision.review_level"]
     assert len(terminal) == 4
     assert {rule["conclusion"]["value"] for rule in terminal} == {
         "priority_review", "routine_review",

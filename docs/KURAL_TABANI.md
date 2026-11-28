@@ -3,7 +3,7 @@
 ## 1. Kapsam ve mevcut uygulama
 
 Rol 7; hasta girdisinin doğrulanmasını, başlangıç olgularına dönüştürülmesini,
-20 kuraldan oluşan eğitim kataloğunu, kural yapısının doğrulanmasını ve
+23 kuraldan oluşan eğitim kataloğunu, kural yapısının doğrulanmasını ve
 uygulanabilir adaylar arasındaki çakışma çözümünü sağlar. Kod Python 3.11 ile
 uyumludur; standart kütüphane dışında yeni çalışma bağımlılığı gerektirmez.
 
@@ -15,11 +15,14 @@ uyumludur; standart kütüphane dışında yeni çalışma bağımlılığı ger
 | `tests/test_patient_model.py` | Hasta veri sözleşmesi testleri |
 | `tests/test_knowledge_base.py` | Kural yapısı ve statik bağımlılık testleri |
 | `tests/test_conflict_resolution.py` | Aday sıralaması, çakışma ve değişmezlik testleri |
+| `tests/test_risk_indicators.py` | Ek nihai göstergeler ve mevcut Rol 8 motoruyla regresyon/entegrasyon testleri |
 
-**Koşul değerlendiricisi, ileri/geri zincirleme motoru ve dinamik açıklama
-mekanizması uygulanmamıştır; bunlar Rol 8'in sorumluluğudur.** Bulanık
-çıkarım Rol 9'a, GUI ve uçtan uca entegrasyon Rol 10 ve koordinatöre aittir.
+**Mevcut Rol 8 ileri zincirleme motoru ve açıklama modülü bu kataloğu
+kullanır; bu revizyonda motor veya açıklama kodu değiştirilmemiştir.**
+Bulanık çıkarım Rol 9'a, GUI ve sistem entegrasyonu Rol 10 ve koordinatöre aittir.
 Ortak sözleşmenin kaynağı `docs/ARAYUZ_SOZLESMELERI.md` §3 ve §4'tür.
+R001–R020 aynen korunmuştur. Yeni R021–R023, mevcut ara olgulardan bağımsız
+nihai risk göstergeleri üretir; ölçümleri yeniden hesaplayan bir motor eklenmez.
 
 ## 2. Hasta veri modeli
 
@@ -101,11 +104,28 @@ Kurallar ara göstergeleri yalnız `True` olarak üretir. Bir ara olgunun
 bulunmaması olumsuz bulgu değildir. Birden fazla risk birlikte korunur;
 sonuç seçimi bu riskleri silmez.
 
-Nihai alan `decision.review_level`, izin verilen aday değerler
+Mevcut nihai alan `decision.review_level`, izin verilen aday değerler
 `priority_review` ve `routine_review`'dur. `FINAL_FACT_VALUES` bu sözlüğü
-tanımlar. Nihai alan hiçbir kuralın koşulu olamaz. Böylece seçilmeden önceki
-bir karar adayı başka kuralları etkileyemez. Bu alan bulanık aciliyet skoru
-veya bir klinik tanı değildir.
+tanımlar. Bu alan ve mevcut karar kuralları değiştirilmemiştir.
+
+Üç ek nihai alanın her biri `str` türünde `"present"` değerini taşır:
+
+| Nihai risk göstergesi | Kaynak ara olgu | Gösterim anlamı | Kural / öncelik |
+|---|---|---|---|
+| `indicator.inflammatory_pattern` | `risk.combined_inflammation` | Ateş, hızlı nabız ve CRP birleşik risk göstergesi | R021 / 80 |
+| `indicator.chest_troponin_pattern` | `risk.chest_lab_combination` | Göğüs ağrısı ve pozitif troponin birleşik risk göstergesi | R022 / 100 |
+| `indicator.age_low_bp_pattern` | `risk.age_pressure_combination` | İleri yaş ve düşük tansiyon birleşik risk göstergesi | R023 / 90 |
+
+Kaynak ara olgu `True` ise ilgili nihai kural uygulanabilir. Farklı gösterge
+alanları aynı hastada birlikte bulunabilir. Herhangi birinin yokluğu negatif
+bulgu veya risksizlik değildir. Gösterge değerleri mevcut nihai `str` değer
+sözleşmesini kullanır; yeni bir liste veya sonuç nesnesi biçimi eklenmez.
+
+Bütün nihai alanlar `FINAL_FACT_VALUES` içinde tanımlıdır ve hiçbir kuralın
+koşulu olamaz. Böylece seçilmeden önceki bir karar adayı başka kuralları
+etkileyemez. İnceleme düzeyi alanı bulanık aciliyet skoru
+veya bir klinik tanı değildir; yeni alanlar da yalnız eğitim simülasyonunda
+risk göstergesi / ön değerlendirme adayı olarak yorumlanmalıdır.
 
 ## 5. IF–THEN, AND ve Modus Ponens
 
@@ -129,14 +149,15 @@ THEN risk.chest_lab_combination = True
 Modus Ponens ilişkisi şöyledir: `P → Q` kuralı ve `P` olgusu varsa `Q`
 çıkarılabilir. Birden fazla öncüllü kuralda `P`, koşulların tamamının
 birleşimidir. Rol 7 bu ilişkileri veri olarak sağlar; Modus Ponens'i hasta
-verilerine uygulayan ve zinciri ilerleten motoru Rol 8 yazacaktır.
+verilerine uygulayan ve zinciri ilerleten motor `src/rules/inference_engine.py`
+içinde Rol 8 tarafından sağlanır.
 
 Eksik veya `None` bir olgu `!=` dahil hiçbir koşulu sağlamaz. Örneğin göğüs
 ağrısının bilinmemesi, `chest_pain != False` için kanıt değildir. Açıkça
 verilmiş `False` ve sıfır ise korunur. Hiçbir kuralın eşleşmemesi hastanın
 sağlıklı olduğu veya otomatik rutin karar verilmesi anlamına gelmez.
 
-## 6. Yirmi kurallık katalog
+## 6. Yirmi üç kurallık katalog
 
 Bütün eşikler yalnızca demo için seçilmiştir. Birden fazla koşul AND ile
 birleşir. İlk 16 kuralın sonuç değeri `True`'dur.
@@ -163,9 +184,14 @@ birleşir. İlk 16 kuralın sonuç değeri `True`'dur.
 | R018 | `risk.chest_lab_combination == True` | `decision.review_level = priority_review` | 100 |
 | R019 | `risk.age_pressure_combination == True` | `decision.review_level = priority_review` | 90 |
 | R020 | `temperature >= 36`, `temperature < 38`, `heart_rate >= 60`, `heart_rate <= 100`, `pain_level <= 3`, `chest_pain == False` | `decision.review_level = routine_review` | 10 |
+| R021 | `risk.combined_inflammation == True` | `indicator.inflammatory_pattern = present` | 80 |
+| R022 | `risk.chest_lab_combination == True` | `indicator.chest_troponin_pattern = present` | 100 |
+| R023 | `risk.age_pressure_combination == True` | `indicator.age_low_bp_pattern = present` | 90 |
 
 R020 yalnız sayılan girdilerle rutin inceleme **adayı** üretir. Tansiyon,
 tahlil veya başka risklerin yokluğunu varsaymaz; diğer riskleri geçersiz kılmaz.
+Katalogda 16 ara kural, 4 inceleme düzeyi kuralı ve 3 risk göstergesi kuralı
+vardır. Yeni kurallar yeni sayısal eşik eklemez ve inceleme adaylarını değiştirmez.
 
 ## 7. Public API
 
@@ -260,18 +286,33 @@ temsilci R018, destekçiler `["R018", "R019", "R017"]`, elenenler `[]` olur.
 Eşit öncelikte daha küçük ID kazanır; örneğin R018 ve R020'nin öncelikleri
 eşitlenirse R018 seçilir. Katalog öncelikleri bu örnek için değiştirilmez.
 
+Ek göstergeler de aynı çakışma çözümüne girer. Seçim her olgu adı için ayrı
+yapıldığından R021–R023 birbirini veya inceleme düzeyi adaylarını elemez.
+Örneğin R019, R020 ve R023 birlikte aday olduğunda sonuç:
+
+```python
+{
+    "decision.review_level": "priority_review",
+    "indicator.age_low_bp_pattern": "present",
+}
+```
+
+Bu `decision["facts"]` içeriğidir. İnceleme alanında kazanan R019, elenen R020;
+gösterge alanında kazanan ve destekçi R023'tür. Mevcut `supporting_rules`,
+`winners`, `rejected` yapıları değişmez. Boş aday sonucu da aynı kalır.
+
 ## 9. Örnek hasta senaryoları ve beklenen zincirleme
 
-**Bu bölümdeki hasta → kural eşleşmeleri beklenen davranıştır. Henüz hasta
-üzerinde çalışan bir çıkarım motoru yoktur.** Çakışma API'si ise verilen adaylar
-üzerinde çalışır ve birim testleriyle doğrulanmıştır.
+**Mevcut Rol 8 motoru hasta başlangıç olgularından ara ve nihai sonuçları
+üretir.** Yeni göstergeler `tests/test_risk_indicators.py` içinde bu motorun
+gerçek API'leriyle test edilir; ayrı bir çıkarım motoru yazılmamıştır.
 
-| Senaryo | Hasta girdileri | Motor eklendiğinde beklenen bağlantılar |
+| Senaryo | Hasta girdileri | Mevcut motorla sonuç bağlantıları |
 |---|---|---|
 | Eksik ölçümler | `PatientData(age=40)` | Yalnız `age` başlangıç olgusu; eşleşme yok, otomatik karar yok |
-| Birleşik göstergeler | `age=70`, `temperature=39`, `heart_rate=110`, `lab_results={"crp": 20}` | R001 bağımsız kalır; R002 + R004 + R012 → R014 → R017 |
-| Göğüs ve tahlil | `age=45`, `chest_pain=True`, `lab_results={"troponin_positive": True}` | R009 + R013 → R015 → R018 |
-| Çelişen nihai adaylar | `age=70`, `temperature=37`, `heart_rate=80`, `systolic_bp=80`, `diastolic_bp=50`, `pain_level=2`, `chest_pain=False` | R001 + R006 → R016 → R019; R020 de adaydır; çözüm R019'u seçer |
+| Birleşik göstergeler | `age=70`, `temperature=39`, `heart_rate=110`, `lab_results={"crp": 20}` | R001 bağımsız kalır; R002 + R004 + R012 → R014 → R017 ve R021 |
+| Göğüs ve tahlil | `age=45`, `chest_pain=True`, `lab_results={"troponin_positive": True}` | R009 + R013 → R015 → R018 ve R022 |
+| Çelişen nihai adaylar | `age=70`, `temperature=37`, `heart_rate=80`, `systolic_bp=85`, `diastolic_bp=50`, `pain_level=2`, `chest_pain=False` | R001 + R006 → R016 → R019 ve R023; R020 de adaydır; çözüm R019'u seçer ve R023 göstergesini korur |
 | Bağımsız riskler | `age=70`, `pain_level=8`, `lab_results={"glucose": 60}` | R001, R008 ve R010 riskleri birlikte korunur; zorunlu nihai karar yok |
 
 Birleşik gösterge örneğinin beklenen akışı:
@@ -282,12 +323,37 @@ heart_rate=110 → R004 → risk.fast_heart_rate=True ────────�
 lab.crp=20    → R012 → risk.inflammation_marker=True ─────┘
                      → risk.combined_inflammation=True
                      → R017 → priority_review adayı
+                     → R021 → indicator.inflammatory_pattern=present
 age=70        → R001 → risk.advanced_age=True (bağımsız)
 ```
 
 Ara olgu zinciri bitmeden nihai aday seçilmez. Seçilmiş bir nihai karar başka
 kuralın koşulu olamadığı için erken seçimin sonraki çıkarımlara yayılması
-önlenir. Motorun bu iki aşamalı yürütmeyi uygulaması Rol 8'in görevidir.
+önlenir. Mevcut motor bu iki aşamalı yürütmeyi uygular.
+
+Üç göstergeyi birlikte üreten gerçek API örneği:
+
+```python
+from src.rules.patient_model import PatientData, patient_to_facts
+from src.rules.knowledge_base import get_rules
+from src.rules.inference_engine import (
+    separate_rules, forward_chaining, evaluate_final_rules,
+)
+
+patient = PatientData(
+    age=70, temperature=39.0, heart_rate=110, systolic_bp=85,
+    diastolic_bp=50, chest_pain=True,
+    lab_results={"crp": 20.0, "troponin_positive": True},
+)
+intermediate, final = separate_rules(get_rules())
+chain = forward_chaining(patient_to_facts(patient), intermediate)
+result = evaluate_final_rules(chain["facts"], final)
+# result["decision"]["facts"] (anahtar sırası anlam taşımaz):
+# {"decision.review_level": "priority_review",
+#  "indicator.inflammatory_pattern": "present",
+#  "indicator.chest_troponin_pattern": "present",
+#  "indicator.age_low_bp_pattern": "present"}
+```
 
 ## 10. Rol 8 — Şevval için entegrasyon
 
@@ -296,7 +362,8 @@ kuralın koşulu olamadığı için erken seçimin sonraki çıkarımlara yayıl
 3. `get_rules()` ile bağımsız kataloğu al. `conclusion.fact` değeri
    `INTERMEDIATE_FACTS` içinde olanları ara kurallar, `FINAL_FACT_VALUES`
    içinde olanları nihai kurallar olarak ayır.
-4. Koşul değerlendiricisini ve zincirlemeyi uygula. Eksik/None olguda tüm
+4. Mevcut `separate_rules`, `forward_chaining`, `evaluate_final_rules`
+   fonksiyonlarını kullan. Eksik/None olguda tüm
    işleçler için koşulu sağlanmamış kabul et; her kuralın koşullarını AND ile
    birleştir. İstenirse uygulanabilir ara kuralları `sort_rules` ile sırala.
 5. Ara kuralların aynı hasta için tekrar tekrar çalışmasını önle; yeni ara
@@ -310,9 +377,12 @@ kuralın koşulu olamadığı için erken seçimin sonraki çıkarımlara yayıl
    iz kayıtlarına bağla. Çakışma çıktısındaki öncelik sırası tetiklenme zamanı
    değildir. Dinamik açıklama metnini Rol 8 üretir.
 
-Uçtan uca motor çıktısının tek bir ortak sonuç nesnesinde nasıl paketleneceği
-Rol 8 ve Rol 10 entegrasyonunda ayrıca belirlenmelidir; bu belge mevcut
-fonksiyonların dönüşlerini kesinleştirir.
+Mevcut GUI, `evaluate_final_rules` çıktısını doğrudan kullanır: `candidates`,
+`decision`, `final_trace` alanlarını taşır; göstergeler `decision["facts"]`
+içinde yer alır. Mevcut motor nihai alanları `FINAL_FACT_VALUES` üzerinden
+tanıdığı için kaynak kod değişikliği gerekmez. `explain_inference` bütün
+kazanan alanları; `explain_rule_dependencies` R021–R023'ün ara kaynaklarını
+zaten genel döngülerle gösterir.
 
 ## 11. Rol 9 — Nasuh için entegrasyon
 
@@ -326,9 +396,9 @@ olduğunu korumalıdır. Gerekli ölçüm eksikse sıfırla doldurmamalı ve gir
 nesnesini değiştirmemelidir. Bulanık modülün desteklediği sayısal alanlar ile
 bu modelin geçerlilik sınırları entegrasyonda uyumlandırılmalıdır.
 
-Bulanık aciliyet çıktısının adı, aralığı ve hesaplanamama durumunun biçimi
-henüz ortak sözleşmenin §5'inde kesinleşmemiştir. Rol 7'nin `priority`
-değerleri veya `decision.review_level` alanı bu çıktının yerine geçmez.
+Bulanık aciliyet çıktısı ortak sözleşmenin §5'inde tanımlıdır. Rol 7'nin
+`priority`, `decision.review_level` ve yeni `indicator.*` alanları bu çıktının
+yerine geçmez veya bulanık algoritmayı değiştirmez.
 
 ## 12. Rol 10 — Atalay için entegrasyon
 
@@ -338,15 +408,25 @@ olmalıdır. Var/yok alanları bilinmiyor durumunu da temsil etmelidir;
 metin `"False"`, modelde `False` yerine geçmez.
 
 Ortak veri biçimi: hasta nesnesi → `patient_to_facts` sözlüğü → Rol 8 motoru
-→ `resolve_conflicts` çıktısı. Son adım mevcut API'dir, motor adımı henüz
-uygulanmamıştır. GUI; bağımsız riskleri, seçilen simülasyon inceleme adayını,
+→ `evaluate_final_rules` içindeki `resolve_conflicts` çıktısı. Bu akış
+mevcut Hasta Girişi sekmesinde çalışır. GUI; bağımsız riskleri, seçilen simülasyon inceleme adayını,
 destekçi ID'lerini ve elenen adayların gerekçelerini gösterebilir. Kazanan ve
 elenen kayıtların `name` ve `explanation` alanları gösterime uygundur.
 
 GUI yalnız verilen adayların çözümlendiğini bilmeli; boş çıktı otomatik
 "risk yok" veya "sağlıklı" mesajına çevrilmemelidir. Rol 9'un sayısal
-aciliyet sonucu ayrı gösterilmelidir. Bu aşamada GUI veya `main.py`
-entegrasyonu yapılmamıştır.
+aciliyet sonucu ayrı gösterilmelidir.
+
+Hasta Girişi sekmesindeki `rapor_olustur`, Rol 8'in genel açıklama fonksiyonunu
+çağırdığı için ek nihai göstergeler ayrıntılı açıklamada görünür.
+`hasta_bilgisini_kaydet` bütün karar olgularını aynı
+`ortak_durum["karar_olgulari"]` sözlüğünde korur. Mevcut Ajan/PEAS özeti ve
+sonuçtaki inceleme düzeyi satırı ise yalnız `decision.review_level` okur.
+
+Atalay isterse üç `indicator.*` anahtarını §4 tablosundaki Türkçe anlamlarla
+ayrı bir "Risk göstergeleri (eğitim simülasyonu)" özetinde gösterebilir.
+Bu revizyonda GUI veya `main.py` dosyaları değiştirilmemiştir; dostça etiketler
+ve Ajan/PEAS gösterge özeti ayrı GUI entegrasyon gereksinimidir.
 
 ## 13. Kontroller ve simülasyonun sınırları
 
@@ -361,8 +441,11 @@ Bu kontroller bir çıkarım motoru değildir.
 
 Çakışma testleri farklı/eşit öncelikleri, bağımsız riskleri, ortak destekleri,
 boş/tek adayları, girdi değişmezliğini ve deterministik çıktıyı sınar.
-Gerçek hasta üzerinden uçtan uca çıkarım ve açıklama testleri motor
-eklendiğinde Rol 8 ve Rol 10 ile tamamlanmalıdır.
+Yeni gösterge testleri gerçek `PatientData` örnekleriyle mevcut Rol 8 motorunu
+uçtan uca kullanır. İlk 20 kuralla yeni kataloğun ara zincirleri ve inceleme
+düzeyi sonuçları karşılaştırılır. Eksik öncüller, `None`/`False` ayrımı,
+aynı hastada üç gösterge, açıklama kaynakları ve mevcut öncelik/çakışma
+davranışı da kontrol edilir. Testler GUI'nin görsel doğrulamasının yerine geçmez.
 
 Katalog sınırlı bir ders demosudur: yaş gruplarına göre klinik uyarlama,
 ölçüm zamanları, hastalık geçmişi, ilaçlar ve gerçek klinik değerlendirme
