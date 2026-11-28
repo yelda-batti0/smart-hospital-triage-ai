@@ -1,14 +1,18 @@
 """GUI entegrasyon testleri (Rol 10): ortak durum, form doğrulama, çıkarım çıktıları,
-Minimax / Alfa-Beta sekmesi, bilgili arama (Greedy, A*), Bulanık Mantık sekmesi
-ve Ajan / PEAS sekmesi (docs/PEAS_ORTAM.md okuyucusu).
+Minimax / Alfa-Beta sekmesi, bilgili arama (Greedy, A*), Bulanık Mantık sekmesi,
+Ajan / PEAS sekmesi (docs/PEAS_ORTAM.md okuyucusu) ve gömülü grafikler (FigureCanvasTkAgg).
 
 Yalnızca standart unittest kullanır. Form testleri gerçek bir Tk penceresi
-gerekir (gizli açılır); ekran yoksa bu sınıf atlanır.
+gerekir (gizli açılır); ekran yoksa bu sınıf atlanır. Grafik testleri matplotlib
+kurulu değilse atlanır; matplotlib yokken arayüzün çökmediği ayrıca denenir.
 Çıkarım çıktıları gerçek Rol 8 motorundan (src/rules/inference_engine.py) gelir.
 """
 
 import importlib.util
 import os
+import re
+import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -25,9 +29,14 @@ from src.gui import ortak_durum as ortak
 from src.gui import hasta_girisi_sekmesi as sekme
 from src.gui import diger_sekmeler as diger
 from src.gui import arama_sekmesi as arama
+from src.gui import grafikler
 from src.gui import peas_belgesi
 from src.rules.patient_model import PatientData, patient_to_facts
 from src.search import hospital_graph
+from src.search.informed_search import a_star, greedy_best_first
+from src.search.uninformed_search import bfs, dfs, ucs
+
+KOK_KLASOR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def tk_penceresi_ac():
@@ -1007,6 +1016,449 @@ class AjanSekmesiTesti(unittest.TestCase):
         self.calistir()
 
         self.assertEqual(str(diger.ajan_sonuc_kutusu.cget("state")), "disabled")
+
+
+# ---------------------------------------------------------------------------
+# Gömülü grafikler (src/gui/grafikler.py, FigureCanvasTkAgg)
+# ---------------------------------------------------------------------------
+
+BES_ALGORITMA = ["BFS", "DFS", "UCS", "Greedy", "A*"]
+
+
+def grafik_gerekli():
+    """matplotlib kurulu değilse grafik testini atlar."""
+    if not grafikler.MATPLOTLIB_VAR:
+        raise unittest.SkipTest("matplotlib kurulu değil: " + grafikler.MATPLOTLIB_HATASI)
+
+
+def gid_ile_bul(eksen, gid):
+    """Eksendeki çizgi, yazı, çubuk ve alanlardan gid değeri verilenleri sırasıyla döndürür."""
+    bulunanlar = []
+    for oge in eksen.get_children():
+        if oge.get_gid() == gid:
+            bulunanlar.append(oge)
+    return bulunanlar
+
+
+def sayilara_cevir(dizi):
+    """matplotlib verisini (numpy dizisi olabilir) düz float listesine çevirir."""
+    return [float(deger) for deger in dizi]
+
+
+def dugum_konumu(dugum):
+    """Düğümün (x, y) koordinatı (hospital_graph.nodes)."""
+    return (hospital_graph.nodes[dugum]["x"], hospital_graph.nodes[dugum]["y"])
+
+
+def rota_koordinatlari(dugum_listesi):
+    """Düğüm listesinin x ve y koordinat listeleri."""
+    xler = [dugum_konumu(d)[0] for d in dugum_listesi]
+    yler = [dugum_konumu(d)[1] for d in dugum_listesi]
+    return xler, yler
+
+
+def yonsuz_kenarlar(graf):
+    """Graftaki çift yönlü kenarlar: {frozenset({u, v}): süre}."""
+    kenarlar = {}
+    for dugum, komsular in graf.items():
+        for komsu, sure in komsular.items():
+            kenarlar[frozenset([dugum, komsu])] = sure
+    return kenarlar
+
+
+def bes_algoritmanin_sonuclari(baslangic, hedef, sezgisel):
+    """Beklenen değerler: beş algoritma GUI kodundan bağımsız, doğrudan arama modüllerinden."""
+    return {
+        "BFS": bfs(hospital_graph.create_scenario(), baslangic, hedef),
+        "DFS": dfs(hospital_graph.create_scenario(), baslangic, hedef),
+        "UCS": ucs(hospital_graph.create_scenario(), baslangic, hedef),
+        "Greedy": greedy_best_first(hospital_graph.create_scenario(), baslangic, hedef, sezgisel),
+        "A*": a_star(hospital_graph.create_scenario(), baslangic, hedef, sezgisel),
+    }
+
+
+class AramaGrafikleriTesti(unittest.TestCase):
+    """Arama sekmesi: hastane grafı (rota vurgulu) ve 5 algoritmanın düğüm sayısı çubukları."""
+
+    @classmethod
+    def setUpClass(cls):
+        grafik_gerekli()
+        cls.pencere = tk_penceresi_ac()
+        cls.pencere.withdraw()
+        cls.notebook = ttk.Notebook(cls.pencere)
+        arama.arama_sekmesi_olustur(cls.notebook)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.pencere.destroy()
+
+    def calistir(self, algoritma, sezgisel="manhattan", baslangic="ACIL", hedef="LAB"):
+        """Kutuları seçip 'Rotayı Bul' düğmesinin fonksiyonunu çalıştırır, sonuç yazısını döndürür."""
+        arama.arama_kutulari["baslangic"].set(baslangic)
+        arama.arama_kutulari["hedef"].set(hedef)
+        arama.arama_kutulari["algoritma"].set(algoritma)
+        arama.arama_kutulari["sezgisel"].set(sezgisel)
+        arama.aramayi_calistir()
+        return arama.sonuc_kutusu.get("1.0", "end")
+
+    def graf_ekseni(self):
+        return arama.graf_tuvali.figure.axes[0]
+
+    def cubuk_ekseni(self):
+        return arama.dugum_tuvali.figure.axes[0]
+
+    def test_iki_grafik_figurecanvastkagg_ile_sekmeye_gomulur(self):
+        for tuval in (arama.graf_tuvali, arama.dugum_tuvali):
+            self.assertIsInstance(tuval, grafikler.FigureCanvasTkAgg)
+            self.assertIsInstance(tuval.figure, grafikler.Figure)
+            # Ayrı bir pencere değil: tuval, sekmenin içindeki bir tkinter bileşeni.
+            self.assertTrue(str(tuval.get_tk_widget()).startswith(str(self.notebook) + "."))
+            tuval.draw()
+        self.assertNotIn("matplotlib.pyplot", sys.modules)
+
+    def test_ilk_gorunumde_rotasiz_graf_ve_bilgi_mesaji_vardir(self):
+        arama.arama_sekmesi_olustur(self.notebook)  # henüz düğmeye basılmamış yeni sekme
+        graf = self.graf_ekseni()
+
+        self.assertEqual(graf.get_title(loc="left"), grafikler.GRAF_BASLIGI)
+        self.assertEqual(gid_ile_bul(graf, "rota"), [])
+        self.assertEqual(len(gid_ile_bul(graf, "baslangic")), 1)
+        self.assertEqual(len(gid_ile_bul(graf, "hedef")), 1)
+        self.assertEqual(len(gid_ile_bul(self.cubuk_ekseni(), "bilgi_mesaji")), 1)
+        self.assertEqual(gid_ile_bul(self.cubuk_ekseni(), "cubuk"), [])
+
+    def test_hastane_grafi_tum_dugum_ve_kenarlari_dogru_koordinatlarla_cizer(self):
+        self.calistir("UCS")
+        graf = self.graf_ekseni()
+
+        dugum_isaretleri = gid_ile_bul(graf, "dugumler")[0]
+        xler, yler = rota_koordinatlari(sorted(hospital_graph.nodes))
+        self.assertEqual(sayilara_cevir(dugum_isaretleri.get_xdata()), xler)
+        self.assertEqual(sayilara_cevir(dugum_isaretleri.get_ydata()), yler)
+        adlar = sorted(yazi.get_text() for yazi in gid_ile_bul(graf, "dugum_adi"))
+        self.assertEqual(adlar, sorted(hospital_graph.nodes))
+
+        beklenen_kenarlar = yonsuz_kenarlar(hospital_graph.graph)
+        cizilen_kenarlar = set()
+        for cizgi in gid_ile_bul(graf, "kenar"):
+            x, y = sayilara_cevir(cizgi.get_xdata()), sayilara_cevir(cizgi.get_ydata())
+            cizilen_kenarlar.add(frozenset([(x[0], y[0]), (x[1], y[1])]))
+        beklenen_koordinatlar = set()
+        for kenar in beklenen_kenarlar:
+            u, v = sorted(kenar)
+            beklenen_koordinatlar.add(frozenset([dugum_konumu(u), dugum_konumu(v)]))
+        self.assertEqual(len(gid_ile_bul(graf, "kenar")), len(beklenen_kenarlar))
+        self.assertEqual(cizilen_kenarlar, beklenen_koordinatlar)
+
+        sureler = sorted(int(yazi.get_text()) for yazi in gid_ile_bul(graf, "kenar_suresi"))
+        self.assertEqual(sureler, sorted(beklenen_kenarlar.values()))
+
+    def test_bulunan_rota_vurgulanir_ve_metindeki_sonucla_ayni(self):
+        yazi = self.calistir("A*", "manhattan")
+        beklenen = a_star(hospital_graph.create_scenario(), "ACIL", "LAB", "manhattan")
+        graf = self.graf_ekseni()
+
+        rota = gid_ile_bul(graf, "rota")
+        self.assertEqual(len(rota), 1)
+        xler, yler = rota_koordinatlari(beklenen["path"])
+        self.assertEqual(sayilara_cevir(rota[0].get_xdata()), xler)
+        self.assertEqual(sayilara_cevir(rota[0].get_ydata()), yler)
+        ara_dugumler = gid_ile_bul(graf, "rota_dugumleri")[0]
+        self.assertEqual(sayilara_cevir(ara_dugumler.get_xdata()), xler[1:-1])
+
+        baslangic = gid_ile_bul(graf, "baslangic")[0]
+        hedef = gid_ile_bul(graf, "hedef")[0]
+        self.assertEqual((float(baslangic.get_xdata()[0]), float(baslangic.get_ydata()[0])), dugum_konumu("ACIL"))
+        self.assertEqual((float(hedef.get_xdata()[0]), float(hedef.get_ydata()[0])), dugum_konumu("LAB"))
+
+        alt_baslik = gid_ile_bul(graf, "alt_baslik")[0].get_text()
+        self.assertIn(" → ".join(beklenen["path"]), alt_baslik)
+        self.assertIn("toplam maliyet: " + str(beklenen["total_cost"]), alt_baslik)
+        self.assertIn("total_cost: " + str(beklenen["total_cost"]), yazi)
+
+    def test_secim_degisince_rota_guncellenir(self):
+        self.calistir("A*")
+        ilk_rota = sayilara_cevir(gid_ile_bul(self.graf_ekseni(), "rota")[0].get_xdata())
+
+        self.calistir("DFS", baslangic="DEPO", hedef="AMELIYATHANE")
+        beklenen = dfs(hospital_graph.create_scenario(), "DEPO", "AMELIYATHANE")
+        graf = self.graf_ekseni()
+        rota = gid_ile_bul(graf, "rota")[0]
+        xler, yler = rota_koordinatlari(beklenen["path"])
+
+        self.assertEqual(sayilara_cevir(rota.get_xdata()), xler)
+        self.assertEqual(sayilara_cevir(rota.get_ydata()), yler)
+        self.assertNotEqual(sayilara_cevir(rota.get_xdata()), ilk_rota)
+        baslangic = gid_ile_bul(graf, "baslangic")[0]
+        self.assertEqual((float(baslangic.get_xdata()[0]), float(baslangic.get_ydata()[0])), dugum_konumu("DEPO"))
+
+    def test_cubuklar_bes_algoritmanin_gercek_dugum_sayilarini_gosterir(self):
+        self.calistir("A*", "manhattan")
+        beklenen = bes_algoritmanin_sonuclari("ACIL", "LAB", "manhattan")
+        eksen = self.cubuk_ekseni()
+
+        cubuklar = gid_ile_bul(eksen, "cubuk")
+        self.assertEqual(len(cubuklar), 5)
+        self.assertEqual(
+            sayilara_cevir(c.get_height() for c in cubuklar),
+            sayilara_cevir(beklenen[ad]["expanded_nodes"] for ad in BES_ALGORITMA),
+        )
+        etiketler = [yazi.get_text().split("\n") for yazi in eksen.get_xticklabels()]
+        self.assertEqual([satirlar[0] for satirlar in etiketler], BES_ALGORITMA)
+        self.assertEqual(
+            [satirlar[1] for satirlar in etiketler],
+            ["maliyet " + str(beklenen[ad]["total_cost"]) for ad in BES_ALGORITMA],
+        )
+        degerler = [yazi.get_text() for yazi in gid_ile_bul(eksen, "deger_etiketi")]
+        self.assertEqual(degerler, [str(beklenen[ad]["expanded_nodes"]) for ad in BES_ALGORITMA])
+
+    def test_secili_algoritma_vurgulanir_ve_metindeki_sayiyla_ayni(self):
+        from matplotlib.colors import to_rgba
+
+        yazi = self.calistir("Greedy", "sld")
+        eksen = self.cubuk_ekseni()
+        cubuklar = gid_ile_bul(eksen, "cubuk")
+        secili_sira = BES_ALGORITMA.index("Greedy")
+
+        for sira, cubuk in enumerate(cubuklar):
+            beklenen_renk = grafikler.MAVI if sira == secili_sira else grafikler.EKSEN
+            self.assertEqual(cubuk.get_facecolor(), to_rgba(beklenen_renk))
+        self.assertEqual(eksen.get_xticklabels()[secili_sira].get_fontweight(), "bold")
+
+        metindeki_sayi = int(re.search(r"expanded_nodes: (\d+)", yazi).group(1))
+        self.assertEqual(cubuklar[secili_sira].get_height(), metindeki_sayi)
+
+    def test_sezgisel_degisince_cubuklar_guncellenir(self):
+        self.calistir("A*", "manhattan")
+        manhattan = sayilara_cevir(c.get_height() for c in gid_ile_bul(self.cubuk_ekseni(), "cubuk"))
+
+        self.calistir("A*", "sld")
+        eksen = self.cubuk_ekseni()
+        sld = sayilara_cevir(c.get_height() for c in gid_ile_bul(eksen, "cubuk"))
+        beklenen = bes_algoritmanin_sonuclari("ACIL", "LAB", "sld")
+
+        self.assertEqual(sld, sayilara_cevir(beklenen[ad]["expanded_nodes"] for ad in BES_ALGORITMA))
+        self.assertEqual(sld[:3], manhattan[:3])  # BFS, DFS ve UCS sezgisel kullanmaz
+        self.assertIn("sezgiseli: sld", gid_ile_bul(eksen, "alt_baslik")[0].get_text())
+
+    def test_gecersiz_dugumde_grafikler_bilgi_gosterir(self):
+        yazi = self.calistir("A*", baslangic="YOK")
+
+        self.assertTrue(yazi.startswith("Hata:"))
+        graf = self.graf_ekseni()
+        self.assertEqual(gid_ile_bul(graf, "rota"), [])
+        self.assertIn("Arama yapılamadı", gid_ile_bul(graf, "alt_baslik")[0].get_text())
+        self.assertEqual(len(gid_ile_bul(self.cubuk_ekseni(), "bilgi_mesaji")), 1)
+        self.assertEqual(gid_ile_bul(self.cubuk_ekseni(), "cubuk"), [])
+
+    def test_rota_bulunamazsa_vurgu_cizilmez(self):
+        # K5-LAB koridoru kapalıyken LAB'a ulaşılamaz.
+        kapali_graf = hospital_graph.create_scenario([("K5", "LAB")])
+        sonuc = bfs(kapali_graf, "ACIL", "LAB")
+        self.assertFalse(sonuc["found"])
+
+        grafikler.hastane_grafini_ciz(
+            arama.graf_tuvali, kapali_graf, hospital_graph.nodes, "ACIL", "LAB",
+            sonuc["path"], arama.rota_alt_basligi(sonuc, "ACIL", "LAB"),
+        )
+        graf = self.graf_ekseni()
+
+        self.assertEqual(gid_ile_bul(graf, "rota"), [])
+        self.assertEqual(len(gid_ile_bul(graf, "kenar")), len(yonsuz_kenarlar(hospital_graph.graph)) - 1)
+        self.assertIn("rota bulunamadı", gid_ile_bul(graf, "alt_baslik")[0].get_text())
+
+
+class MinimaxGrafigiTesti(unittest.TestCase):
+    """Minimax / Alfa-Beta sekmesi: derinliğe göre gezilen düğüm sayısı grafiği."""
+
+    @classmethod
+    def setUpClass(cls):
+        grafik_gerekli()
+        cls.pencere = tk_penceresi_ac()
+        cls.pencere.withdraw()
+        cls.notebook = ttk.Notebook(cls.pencere)
+        diger.minimax_sekmesi_olustur(cls.notebook)
+        # Düğmeye basılmadan önceki görünüm (eksen sonra temizlendiği için şimdi kaydedilir).
+        ilk_eksen = diger.minimax_grafik_tuvali.figure.axes[0]
+        cls.ilk_gidler = [oge.get_gid() for oge in ilk_eksen.get_children()]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.pencere.destroy()
+
+    def calistir(self, senaryo, derinlik):
+        """Kutuları seçip 'Karşılaştır' düğmesinin fonksiyonunu çalıştırır, sonuç yazısını döndürür."""
+        diger.minimax_kutulari["senaryo"].set(senaryo)
+        diger.minimax_kutulari["derinlik"].set(derinlik)
+        diger.minimax_karsilastir()
+        return diger.minimax_sonuc_kutusu.get("1.0", "end")
+
+    def eksen(self):
+        return diger.minimax_grafik_tuvali.figure.axes[0]
+
+    def test_grafik_figurecanvastkagg_ile_sekmeye_gomulur(self):
+        tuval = diger.minimax_grafik_tuvali
+
+        self.assertIsInstance(tuval, grafikler.FigureCanvasTkAgg)
+        self.assertIsInstance(tuval.figure, grafikler.Figure)
+        self.assertTrue(str(tuval.get_tk_widget()).startswith(str(self.notebook) + "."))
+        self.assertIn("bilgi_mesaji", self.ilk_gidler)
+        self.assertNotIn("matplotlib.pyplot", sys.modules)
+
+    def test_derinlik_verileri_gercek_karsilastirma_ile_ayni(self):
+        for senaryo, durum in get_scenarios().items():
+            with self.subTest(senaryo=senaryo):
+                veriler = diger.derinlige_gore_dugum_sayilari(senaryo)
+                derinlikler = veriler["derinlikler"]
+
+                self.assertEqual(derinlikler, list(range(1, len(derinlikler) + 1)))
+                for sira, derinlik in enumerate(derinlikler):
+                    gercek = compare_algorithms(durum, derinlik)
+                    self.assertEqual(veriler["minimax"][sira], gercek["minimax"]["visited_nodes"])
+                    self.assertEqual(veriler["alfa_beta"][sira], gercek["alpha_beta"]["visited_nodes"])
+                    self.assertLessEqual(veriler["alfa_beta"][sira], veriler["minimax"][sira])
+
+                # Son nokta tam oyun ağacıdır ve tam ağaca ilk ulaşılan derinlikte durulur.
+                tam_agac = compare_algorithms(durum, diger.TAM_AGAC_DERINLIGI)
+                self.assertEqual(veriler["minimax"][-1], tam_agac["minimax"]["visited_nodes"])
+                self.assertEqual(veriler["alfa_beta"][-1], tam_agac["alpha_beta"]["visited_nodes"])
+                if len(derinlikler) > 1:
+                    self.assertLess(veriler["minimax"][-2], veriler["minimax"][-1])
+
+    def test_cizgiler_dogru_veri_noktalariyla_cizilir(self):
+        senaryo = "Orta (6 yatak, 4+4 hasta)"
+        self.calistir(senaryo, "4")
+        veriler = diger.derinlige_gore_dugum_sayilari(senaryo)
+        eksen = self.eksen()
+
+        for gid in ("minimax", "alfa_beta"):
+            with self.subTest(seri=gid):
+                cizgiler = gid_ile_bul(eksen, gid)
+                self.assertEqual(len(cizgiler), 1)
+                self.assertEqual(sayilara_cevir(cizgiler[0].get_xdata()), veriler["derinlikler"])
+                self.assertEqual(sayilara_cevir(cizgiler[0].get_ydata()), veriler[gid])
+        self.assertEqual(len(gid_ile_bul(eksen, "budanan_alan")), 1)
+        aciklamalar = [yazi.get_text() for yazi in eksen.get_legend().get_texts()]
+        self.assertIn("Minimax", aciklamalar)
+        self.assertIn("Alfa-Beta", aciklamalar)
+        self.assertEqual(eksen.get_title(loc="left"), grafikler.DERINLIK_GRAFIGI_BASLIGI)
+
+    def test_secili_derinlik_isaretlenir_ve_metinle_ayni(self):
+        senaryo = "Orta (6 yatak, 4+4 hasta)"
+        yazi = self.calistir(senaryo, "3")
+        sonuc = diger.minimax_sonucu_olustur(senaryo, 3)
+        eksen = self.eksen()
+
+        secili_cizgi = gid_ile_bul(eksen, "secili_derinlik")[0]
+        self.assertEqual(sayilara_cevir(secili_cizgi.get_xdata()), [3, 3])
+        noktalar = gid_ile_bul(eksen, "secili_nokta")
+        self.assertEqual(
+            [float(nokta.get_ydata()[0]) for nokta in noktalar],
+            [sonuc["minimax"]["gezilen_dugum"], sonuc["alfa_beta"]["gezilen_dugum"]],
+        )
+        alt_baslik = gid_ile_bul(eksen, "alt_baslik")[0].get_text()
+        self.assertIn("Minimax " + str(sonuc["minimax"]["gezilen_dugum"]), alt_baslik)
+        self.assertIn("Alfa-Beta " + str(sonuc["alfa_beta"]["gezilen_dugum"]), alt_baslik)
+        self.assertIn("gezilen_dugum: " + str(sonuc["minimax"]["gezilen_dugum"]), yazi)
+
+    def test_tam_agactan_derin_secim_son_noktada_isaretlenir(self):
+        senaryo = "Örnek (4 yatak, 3+3 hasta)"
+        self.calistir(senaryo, "20")
+        son_derinlik = diger.derinlige_gore_dugum_sayilari(senaryo)["derinlikler"][-1]
+        eksen = self.eksen()
+
+        secili_cizgi = gid_ile_bul(eksen, "secili_derinlik")[0]
+        self.assertEqual(sayilara_cevir(secili_cizgi.get_xdata()), [son_derinlik, son_derinlik])
+        self.assertIn("tam ağaç", gid_ile_bul(eksen, "alt_baslik")[0].get_text())
+        self.assertIn("tam ağaç", eksen.get_xticklabels()[-1].get_text())
+
+    def test_senaryo_degisince_grafik_guncellenir(self):
+        self.calistir("Örnek (4 yatak, 3+3 hasta)", "4")
+        ilk = sayilara_cevir(gid_ile_bul(self.eksen(), "minimax")[0].get_ydata())
+
+        self.calistir("Büyük (8 yatak, 5+5 hasta)", "4")
+        eksen = self.eksen()
+        yeni = sayilara_cevir(gid_ile_bul(eksen, "minimax")[0].get_ydata())
+        beklenen = diger.derinlige_gore_dugum_sayilari("Büyük (8 yatak, 5+5 hasta)")
+
+        self.assertEqual(yeni, beklenen["minimax"])
+        self.assertNotEqual(yeni, ilk)
+        self.assertIn("Büyük (8 yatak, 5+5 hasta)", gid_ile_bul(eksen, "alt_baslik")[0].get_text())
+
+    def test_gecersiz_girdide_grafik_bilgi_mesaji_gosterir(self):
+        for senaryo, derinlik in (
+            ("Örnek (4 yatak, 3+3 hasta)", "abc"),
+            ("Örnek (4 yatak, 3+3 hasta)", "-1"),
+            ("Olmayan senaryo", "2"),
+        ):
+            with self.subTest(senaryo=senaryo, derinlik=derinlik):
+                yazi = self.calistir(senaryo, derinlik)
+
+                self.assertTrue(yazi.startswith("Hata:"))
+                self.assertEqual(len(gid_ile_bul(self.eksen(), "bilgi_mesaji")), 1)
+                self.assertEqual(gid_ile_bul(self.eksen(), "minimax"), [])
+
+
+# matplotlib kurulu değilmiş gibi ayrı bir Python sürecinde arayüzü kurar.
+MATPLOTLIB_YOK_BETIGI = """
+import sys
+import time
+sys.modules["matplotlib"] = None  # matplotlib kurulu degilmis gibi davran
+import tkinter as tk
+from src.gui import grafikler
+from src.gui import arama_sekmesi as arama
+from src.gui import diger_sekmeler as diger
+from src.gui.ana_pencere import pencere_olustur
+
+pencere = None
+for _ in range(3):
+    try:
+        pencere = pencere_olustur()
+        break
+    except tk.TclError:
+        time.sleep(0.3)
+if pencere is None:
+    print("TK_YOK")
+    sys.exit(0)
+pencere.withdraw()
+arama.aramayi_calistir()
+diger.minimax_karsilastir()
+_, etiket = grafikler.grafik_alani_olustur(pencere, 4, 3)
+print("MATPLOTLIB_VAR=" + str(grafikler.MATPLOTLIB_VAR))
+print("TUVALLER=" + str([arama.graf_tuvali, arama.dugum_tuvali, diger.minimax_grafik_tuvali]))
+print("ETIKET_TURU=" + type(etiket).__name__)
+print("ETIKET=" + str(etiket.cget("text")).splitlines()[0])
+print("ARAMA=" + arama.sonuc_kutusu.get("1.0", "end").splitlines()[0])
+print("MINIMAX=" + diger.minimax_sonuc_kutusu.get("1.0", "end").splitlines()[0])
+pencere.destroy()
+"""
+
+
+class GrafikKorumasiTesti(unittest.TestCase):
+    """matplotlib kurulu değilse arayüz çökmez; grafik alanında bilgi mesajı gösterilir."""
+
+    def test_tuval_yoksa_cizim_fonksiyonlari_hata_vermez(self):
+        grafikler.bilgi_mesaji_ciz(None, "Başlık", "mesaj")
+        grafikler.hastane_grafini_ciz(None, hospital_graph.graph, hospital_graph.nodes, "ACIL", "LAB", ["ACIL", "K1"])
+        grafikler.dugum_sayisi_grafigini_ciz(None, ["BFS"], [1], [10], "BFS", "")
+        grafikler.derinlik_grafigini_ciz(None, [1, 2], [4, 13], [4, 9], 2, "Örnek")
+
+    def test_matplotlib_yokken_arayuz_cokmez_ve_bilgi_mesaji_gosterir(self):
+        ortam = dict(os.environ, PYTHONIOENCODING="utf-8")
+        surec = subprocess.run(
+            [sys.executable, "-c", MATPLOTLIB_YOK_BETIGI], cwd=KOK_KLASOR, env=ortam,
+            capture_output=True, text=True, encoding="utf-8", timeout=120,
+        )
+        self.assertEqual(surec.returncode, 0, surec.stderr)
+        if "TK_YOK" in surec.stdout:
+            self.skipTest("Tk penceresi açılamadı (ekran yok)")
+
+        self.assertIn("MATPLOTLIB_VAR=False", surec.stdout)
+        self.assertIn("TUVALLER=[None, None, None]", surec.stdout)
+        self.assertIn("ETIKET_TURU=Label", surec.stdout)
+        self.assertIn("ETIKET=Grafik gösterilemiyor: matplotlib kurulu değil.", surec.stdout)
+        self.assertIn("ARAMA=algorithm: UCS", surec.stdout)
+        self.assertIn("MINIMAX=senaryo: Örnek (4 yatak, 3+3 hasta)", surec.stdout)
 
 
 if __name__ == "__main__":
