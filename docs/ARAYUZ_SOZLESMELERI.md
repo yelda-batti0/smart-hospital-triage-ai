@@ -356,7 +356,7 @@ age=70        → R001 → risk.advanced_age=True (bağımsız olarak korunur)
 ```
 
 Çakışma demosu için `age=70`, `temperature=37`, `heart_rate=80`,
-`systolic_bp=80`, `diastolic_bp=50`, `pain_level=2`, `chest_pain=False`
+`systolic_bp=85`, `diastolic_bp=50`, `pain_level=2`, `chest_pain=False`
 girdileri seçilebilir. Statik kural yapısına göre R001 ve R006 → R016 → R019
 öncelikli adayı, R020 rutin adayı destekler. Motor bu adayları ürettikten sonra
 `resolve_conflicts` inceleme alanında R019'u seçer. R023 ayrıca
