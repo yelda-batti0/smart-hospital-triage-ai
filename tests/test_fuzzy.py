@@ -88,6 +88,52 @@ def test_mamdani_and_or_with_missing_data() -> None:
     assert any(item["id"] == "FR03" for item in fired)
 
 
+def test_or_rules_max_operator_and_edge_cases() -> None:
+    """OR kurallarının kısmi üyeliklerde max operatörünü, tam eksik veride 0.0'ı ve uçtan uca ateşlenmesini sınar."""
+    rules_by_id = {rule["id"]: rule for rule in get_fuzzy_rules()}
+
+    # 1. FR16 (yuksek_ates OR hipotansiyon): yuksek_ates=0.5 (39.3°C), hipotansiyon=0.7 (88.9 mmHg) -> max=0.7
+    partial_fr16 = {
+        "temperature": fuzzify_variable("temperature", 39.3),
+        "systolic_bp": fuzzify_variable("systolic_bp", 88.9),
+    }
+    assert isclose(
+        evaluate_rule_strength(rules_by_id["FR16"], partial_fr16),
+        0.7,
+        rel_tol=1e-9,
+    )
+
+    # 2. FR17 (siddetli ağrı OR tasikardi): siddetli=0.4 (ağrı 7.1), tasikardi=0.8 (nabız 111) -> max=0.8
+    partial_fr17 = {
+        "pain_level": fuzzify_variable("pain_level", 7.1),
+        "heart_rate": fuzzify_variable("heart_rate", 111.0),
+    }
+    assert isclose(
+        evaluate_rule_strength(rules_by_id["FR17"], partial_fr17),
+        0.8,
+        rel_tol=1e-9,
+    )
+
+    # 3. OR kuralındaki tüm değişkenler eksik (None) ise 0.0 dönmeli
+    all_missing = {"temperature": None, "systolic_bp": None}
+    assert evaluate_rule_strength(rules_by_id["FR16"], all_missing) == 0.0
+
+    # 4. Uçtan uca evaluate_fuzzy_triage içinde FR16 ve FR17 ateşlenmesi
+    patient = PatientData(
+        age=42,
+        temperature=39.3,
+        heart_rate=111,
+        systolic_bp=89,
+        pain_level=7,
+    )
+    result = evaluate_fuzzy_triage(patient)
+    fired_by_id = {item["id"]: item for item in result["fired_rules"]}
+    assert "FR16" in fired_by_id
+    assert fired_by_id["FR16"]["strength"] == round(9 / 13, 4)
+    assert "FR17" in fired_by_id
+    assert fired_by_id["FR17"]["strength"] == 0.8
+
+
 def test_centroid_defuzzification() -> None:
     """Centroid durulaştırma ağırlık merkezi ve boş küme davranışını sınar."""
     empty_heights = {"dusuk": 0.0, "orta": 0.0, "yuksek": 0.0, "kritik": 0.0}
