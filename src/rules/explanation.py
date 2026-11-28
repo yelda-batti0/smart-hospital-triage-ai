@@ -53,7 +53,9 @@ def explain_inference(trace, final_result):
         )
 
         explanations.append(
-            f"Önerilen sonuç: {rule['conclusion']}"
+            f"Önerilen sonuç: "
+            f"{rule['conclusion']['fact']} = "
+            f"{rule['conclusion']['value']}"
         )
 
         explanations.append(

@@ -19,7 +19,7 @@ from src.rules.explanation import (
 )
 
 from src.rules.patient_model import PatientData, patient_to_facts
-
+from src.rules.conflict_resolution import resolve_conflicts
 
 def evaluate_condition(condition, facts):
     """
@@ -170,7 +170,6 @@ def forward_chaining(initial_facts, intermediate_rules):
 
 ##Nihai karar kuralları, ara olgu zincirlemesi bittikten sonra çalıştırılmalı.
 
-from src.rules.conflict_resolution import resolve_conflicts
 
 
 def evaluate_final_rules(facts, final_rules):
@@ -211,4 +210,39 @@ def evaluate_final_rules(facts, final_rules):
         "candidates": candidates,
         "decision": decision_result,
         "final_trace": final_trace
+    }
+
+def evaluate_rule_based_triage(patient: PatientData) -> dict:
+    """Hasta verilerini tek çağrıda değerlendirir ve sonuçları döndürür."""
+
+    initial_facts = patient_to_facts(patient)
+    rules = get_rules()
+
+    intermediate_rules, final_rules = separate_rules(rules)
+
+    inference_result = forward_chaining(
+        initial_facts, intermediate_rules
+    )
+
+    final_result = evaluate_final_rules(
+        inference_result["facts"], final_rules
+    )
+
+    explanation = explain_inference(
+        inference_result["trace"], final_result
+    )
+
+    dependencies = explain_rule_dependencies(
+        inference_result["trace"],
+        final_result["final_trace"],
+    )
+
+    return {
+        "initial_facts": initial_facts,
+        "facts": inference_result["facts"],
+        "fired_rule_ids": inference_result["fired_rule_ids"],
+        "trace": inference_result["trace"],
+        "final_result": final_result,
+        "explanation": explanation,
+        "dependencies": dependencies,
     }
