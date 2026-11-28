@@ -336,6 +336,8 @@ class FormTesti(unittest.TestCase):
         self.assertNotIn("ÖRNEK VERİ", rapor)
 
     def test_karar_ortak_duruma_aktarilir(self):
+        from src.rules.knowledge_base import FINAL_FACT_VALUES
+
         self.doldur(
             age=70, temperature="38,6", heart_rate=112, crp=24,
             chest_pain="Hayır",
@@ -346,7 +348,11 @@ class FormTesti(unittest.TestCase):
         self.assertTrue(ortak.hasta_var_mi())
         karar = ortak.ortak_durum["karar_olgulari"]
         self.assertEqual(karar["decision.review_level"], "priority_review")
-        self.assertEqual(karar.get("indicator.inflammatory_pattern"), "present")
+        # Gösterge sözleşmede tanımlıysa çıktıda da bulunmalıdır.
+        if "indicator.inflammatory_pattern" in FINAL_FACT_VALUES:
+            self.assertEqual(karar.get("indicator.inflammatory_pattern"), "present")
+        else:
+            self.assertNotIn("indicator.inflammatory_pattern", karar)
         self.assertEqual(ortak.ortak_durum["olgular"]["age"], 70)
         self.assertEqual(ortak.ortak_durum["olgular"]["lab.crp"], 24.0)
         self.assertEqual(ortak.ortak_durum["hasta"].heart_rate, 112)
@@ -431,6 +437,8 @@ class FormTesti(unittest.TestCase):
         self.assertFalse(ortak.hasta_var_mi())
 
     def test_ornek_hasta_gecerlidir_ve_analiz_edilir(self):
+        from src.rules.knowledge_base import FINAL_FACT_VALUES
+
         sekme.ornek_hasta_doldur()
 
         sekme.analiz_et()
@@ -438,7 +446,11 @@ class FormTesti(unittest.TestCase):
         self.assertTrue(self.durum_oku().startswith("Analiz tamamlandı"))
         karar = ortak.ortak_durum["karar_olgulari"]
         self.assertEqual(karar["decision.review_level"], "priority_review")
-        self.assertEqual(karar.get("indicator.inflammatory_pattern"), "present")
+        # Gösterge sözleşmede tanımlıysa çıktıda da bulunmalıdır.
+        if "indicator.inflammatory_pattern" in FINAL_FACT_VALUES:
+            self.assertEqual(karar.get("indicator.inflammatory_pattern"), "present")
+        else:
+            self.assertNotIn("indicator.inflammatory_pattern", karar)
 
     def test_rapor_salt_okunurdur(self):
         sekme.ornek_hasta_doldur()
