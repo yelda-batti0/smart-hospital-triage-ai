@@ -19,7 +19,9 @@ from src.rules.explanation import (
 )
 
 from src.rules.patient_model import PatientData, patient_to_facts
+
 from src.rules.conflict_resolution import resolve_conflicts
+
 
 def evaluate_condition(condition, facts):
     """
@@ -171,7 +173,6 @@ def forward_chaining(initial_facts, intermediate_rules):
 ##Nihai karar kuralları, ara olgu zincirlemesi bittikten sonra çalıştırılmalı.
 
 
-
 def evaluate_final_rules(facts, final_rules):
     """
     Ara olgular tamamlandıktan sonra nihai karar adaylarını bulur.
@@ -213,35 +214,50 @@ def evaluate_final_rules(facts, final_rules):
     }
 
 def evaluate_rule_based_triage(patient: PatientData) -> dict:
-    """Hasta verilerini tek çağrıda değerlendirir ve sonuçları döndürür."""
+    """
+    Hasta verilerini alarak uçtan uca kural tabanlı çıkarım sürecini yürütür.
 
+    Hasta verilerinden başlangıç olgularını oluşturur, ileri zincirleme
+    uygular, nihai karar adaylarını değerlendirir ve açıklama üretir.
+    """
+
+    # 1. Hasta verilerinden başlangıç olgularını oluştur.
     initial_facts = patient_to_facts(patient)
-    rules = get_rules()
 
+    # 2. Bilgi tabanındaki kuralları al ve ayır.
+    rules = get_rules()
     intermediate_rules, final_rules = separate_rules(rules)
 
+    # 3. Ara olgular için ileri zincirleme uygula.
     inference_result = forward_chaining(
-        initial_facts, intermediate_rules
+        initial_facts,
+        intermediate_rules
     )
 
+    facts = inference_result["facts"]
+    trace = inference_result["trace"]
+
+    # 4. Nihai karar kurallarını değerlendir.
     final_result = evaluate_final_rules(
-        inference_result["facts"], final_rules
+        facts,
+        final_rules
     )
 
+    # 5. Çıkarım sürecini açıklama metnine dönüştür.
     explanation = explain_inference(
-        inference_result["trace"], final_result
+        trace,
+        final_result
     )
 
+    # 6. Kural bağımlılıklarını oluştur.
     dependencies = explain_rule_dependencies(
-        inference_result["trace"],
-        final_result["final_trace"],
+        trace,
+        final_result["final_trace"]
     )
 
+    # 7. Sonuçları bir arada döndür.
     return {
-        "initial_facts": initial_facts,
-        "facts": inference_result["facts"],
-        "fired_rule_ids": inference_result["fired_rule_ids"],
-        "trace": inference_result["trace"],
+        "facts": facts,
         "final_result": final_result,
         "explanation": explanation,
         "dependencies": dependencies,
