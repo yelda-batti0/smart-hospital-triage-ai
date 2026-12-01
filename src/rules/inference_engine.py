@@ -20,6 +20,8 @@ from src.rules.explanation import (
 
 from src.rules.patient_model import PatientData, patient_to_facts
 
+from src.rules.conflict_resolution import resolve_conflicts
+
 
 def evaluate_condition(condition, facts):
     """
@@ -170,8 +172,6 @@ def forward_chaining(initial_facts, intermediate_rules):
 
 ##Nihai karar kuralları, ara olgu zincirlemesi bittikten sonra çalıştırılmalı.
 
-from src.rules.conflict_resolution import resolve_conflicts
-
 
 def evaluate_final_rules(facts, final_rules):
     """
@@ -211,4 +211,54 @@ def evaluate_final_rules(facts, final_rules):
         "candidates": candidates,
         "decision": decision_result,
         "final_trace": final_trace
+    }
+
+def evaluate_rule_based_triage(patient: PatientData) -> dict:
+    """
+    Hasta verilerini alarak uçtan uca kural tabanlı çıkarım sürecini yürütür.
+
+    Hasta verilerinden başlangıç olgularını oluşturur, ileri zincirleme
+    uygular, nihai karar adaylarını değerlendirir ve açıklama üretir.
+    """
+
+    # 1. Hasta verilerinden başlangıç olgularını oluştur.
+    initial_facts = patient_to_facts(patient)
+
+    # 2. Bilgi tabanındaki kuralları al ve ayır.
+    rules = get_rules()
+    intermediate_rules, final_rules = separate_rules(rules)
+
+    # 3. Ara olgular için ileri zincirleme uygula.
+    inference_result = forward_chaining(
+        initial_facts,
+        intermediate_rules
+    )
+
+    facts = inference_result["facts"]
+    trace = inference_result["trace"]
+
+    # 4. Nihai karar kurallarını değerlendir.
+    final_result = evaluate_final_rules(
+        facts,
+        final_rules
+    )
+
+    # 5. Çıkarım sürecini açıklama metnine dönüştür.
+    explanation = explain_inference(
+        trace,
+        final_result
+    )
+
+    # 6. Kural bağımlılıklarını oluştur.
+    dependencies = explain_rule_dependencies(
+        trace,
+        final_result["final_trace"]
+    )
+
+    # 7. Sonuçları bir arada döndür.
+    return {
+        "facts": facts,
+        "final_result": final_result,
+        "explanation": explanation,
+        "dependencies": dependencies,
     }

@@ -14,6 +14,8 @@ from src.rules.explanation import (
     explain_inference,
     explain_rule_dependencies
 )
+from src.rules.inference_engine import evaluate_rule_based_triage
+from src.rules.patient_model import PatientData
 
 def test_evaluate_condition():
     condition = {
@@ -343,3 +345,23 @@ def test_forward_chaining_raises_error_on_conflicting_fact():
 
     with pytest.raises(ValueError, match="Çelişen olgu"):
         forward_chaining(initial_facts, rules)
+
+def test_evaluate_rule_based_triage_end_to_end():
+    patient = PatientData(
+        age=70,
+        temperature=37.0,
+        heart_rate=80,
+        systolic_bp=85,
+        diastolic_bp=70,
+        pain_level=2,
+        chest_pain=False,
+        lab_results={}
+    )
+
+    result = evaluate_rule_based_triage(patient)
+
+    assert isinstance(result, dict)
+    assert result["facts"]
+    assert result["final_result"]
+    assert result["explanation"]
+    assert result["dependencies"]
