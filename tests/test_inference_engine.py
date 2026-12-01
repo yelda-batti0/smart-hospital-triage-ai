@@ -44,6 +44,18 @@ def test_evaluate_rule():
 
     assert evaluate_rule(rule, facts) is True
 
+    # Yas kosulu saglanmazsa kural calismamali.
+    assert evaluate_rule(rule, {
+        "age": 50,
+        "temperature": 39.0
+    }) is False
+
+    # Sicaklik kosulu saglanmazsa kural calismamali.
+    assert evaluate_rule(rule, {
+        "age": 70,
+        "temperature": 37.0
+    }) is False
+
 
 def test_separate_rules():
     rules = get_rules()
@@ -159,7 +171,6 @@ def test_explain_inference_when_no_decision_exists():
     assert "Herhangi bir nihai karar üretilemedi." in explanation
     assert "Elenen karar adayı bulunmuyor." in explanation
 
-
 def test_explain_rule_dependencies_shows_rule_sources():
     trace = [
         {
@@ -191,9 +202,14 @@ def test_explain_rule_dependencies_shows_rule_sources():
 
     dependency_explanation = explain_rule_dependencies(trace)
 
+    # R001'in ileri yas olgusunu urettiği gösterilmeli.
     assert "risk.advanced_age <- R001" in dependency_explanation
+
+    # Başlangıç olgusu olan düşük tansiyonun kaynağı doğru gösterilmeli.
     assert "risk.low_blood_pressure <- başlangıç olgusu" in dependency_explanation
 
+    # R016'nın birleşik risk olgusunu ürettiği gösterilmeli.
+    
 
 def test_explain_rule_dependencies_includes_final_rules():
     rules = get_rules()
@@ -347,6 +363,7 @@ def test_forward_chaining_raises_error_on_conflicting_fact():
         forward_chaining(initial_facts, rules)
 
 def test_evaluate_rule_based_triage_end_to_end():
+    """Yas 70 ve dusuk tansiyon hastasi oncelikli inceleme kararina ulasmali."""
     patient = PatientData(
         age=70,
         temperature=37.0,
@@ -360,8 +377,24 @@ def test_evaluate_rule_based_triage_end_to_end():
 
     result = evaluate_rule_based_triage(patient)
 
-    assert isinstance(result, dict)
-    assert result["facts"]
-    assert result["final_result"]
+    # Ileri zincirleme yas ve dusuk tansiyon kombinasyonunu üretmeli.
+    assert result["facts"]["risk.age_pressure_combination"] is True
+
+    karar = result["final_result"]["decision"]
+
+    # Nihai karar dogru olmalı.
+    assert karar["facts"]["decision.review_level"] == "priority_review"
+    assert karar["facts"]["indicator.age_low_bp_pattern"] == "present"
+
+    # Cakisma cozumu: R019 kazanmalı, R020 elenmeli.
+    assert karar["supporting_rules"]["decision.review_level"] == ["R019"]
+
+    reddedilen = [
+        kural["id"]
+        for kural in karar["rejected"]["decision.review_level"]
+    ]
+    assert reddedilen == ["R020"]
+
+    # Aciklama ve bagimlilik ciktilari uretilmeli.
     assert result["explanation"]
     assert result["dependencies"]
