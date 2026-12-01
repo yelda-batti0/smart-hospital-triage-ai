@@ -252,16 +252,31 @@ sayısal sabit olarak `bool` kabul edilmez. `None` koşul sabiti olamaz.
   Birden fazla bağımsız risk aynı anda korunabilir.
 - Nihai alan `decision.review_level` olup izin verilen değerleri
   `priority_review` ve `routine_review`'dur (`FINAL_FACT_VALUES`). Bunlar aynı
-  alanın birbirini dışlayan **aday** değerleridir. Nihai alan koşul olarak
-  kullanılamaz; doğrulama bunu reddeder.
+  alanın birbirini dışlayan **aday** değerleridir. Bu alanın adı, değerleri
+  ve R017–R020 davranışı korunmuştur.
+- Ek nihai `indicator.*` alanları aşağıdaki risk göstergelerini taşır. Her biri
+  `str` türünde yalnız `"present"` değerini kabul eder; farklı alanlar aynı
+  hastada birlikte bulunabilir. Yoklukları negatif bulgu veya risksizlik
+  anlamına gelmez. Bunlar eğitim simülasyonu göstergeleridir, klinik teşhis
+  veya kesin ön tanı değildir.
+- Bütün nihai alanlar `FINAL_FACT_VALUES` içinde tanımlıdır. Hiçbiri koşul
+  olarak kullanılamaz; doğrulama bunu reddeder.
 - Kurallar başlangıç ölçümlerini değiştiremez. Aynı ara sonuç birden fazla
   kuralla desteklenebilir; motor destekleyen kural kimliklerini korumalıdır.
+
+| Ek nihai olgu | Tür / değer | Kaynak ara olgu | Anlam |
+|---|---|---|---|
+| `indicator.inflammatory_pattern` | `str`, `"present"` | `risk.combined_inflammation == True` | Ateş, hızlı nabız ve CRP birleşik risk göstergesi |
+| `indicator.chest_troponin_pattern` | `str`, `"present"` | `risk.chest_lab_combination == True` | Göğüs ağrısı ve pozitif troponin birleşik risk göstergesi |
+| `indicator.age_low_bp_pattern` | `str`, `"present"` | `risk.age_pressure_combination == True` | İleri yaş ve düşük tansiyon birleşik risk göstergesi |
 
 ### 4.3. Kural kataloğu
 
 Tablodaki bütün koşullar birlikte sağlanmalıdır. Ara sonuçlar `True` değerindedir.
 Eşikler hasta modelinin geçerlilik sınırlarından farklı olarak yalnızca demo
 kural eşikleridir; yaş gruplarına göre klinik uyarlama yapılmamaktadır.
+Katalog 23 kuraldır: mevcut R001–R020 aynen korunmuş, R021–R023 eklenmiştir.
+Yeni kurallar ölçümleri yeniden hesaplamaz; R014–R016'nın ara sonuçlarını kullanır.
 
 | Kimlik | Koşullar | Sonuç | Öncelik |
 |---|---|---|---:|
@@ -285,6 +300,9 @@ kural eşikleridir; yaş gruplarına göre klinik uyarlama yapılmamaktadır.
 | R018 | `risk.chest_lab_combination == True` | `decision.review_level = priority_review` | 100 |
 | R019 | `risk.age_pressure_combination == True` | `decision.review_level = priority_review` | 90 |
 | R020 | `temperature >= 36`, `temperature < 38`, `heart_rate >= 60`, `heart_rate <= 100`, `pain_level <= 3`, `chest_pain == False` | `decision.review_level = routine_review` | 10 |
+| R021 | `risk.combined_inflammation == True` | `indicator.inflammatory_pattern = present` | 80 |
+| R022 | `risk.chest_lab_combination == True` | `indicator.chest_troponin_pattern = present` | 100 |
+| R023 | `risk.age_pressure_combination == True` | `indicator.age_low_bp_pattern = present` | 90 |
 
 R020 yalnızca listelenen ölçümlere dayanan bir adaydır; diğer risklerin yokluğunu
 veya hastanın sağlıklı olduğunu belirtmez. Hiçbir kuralın eşleşmemesi de
@@ -299,8 +317,10 @@ veya hastanın sağlıklı olduğunu belirtmez. Hiçbir kuralın eşleşmemesi d
    `None` bir olgu, **`!=` dahil hiçbir işleçte** koşulu sağlamaz. Örneğin eksik
    `chest_pain`, `chest_pain != False` koşulunu sağlamaz. Açıkça verilmiş
    `False` ve sıfır ise bilinen değerlerdir.
-3. Bir kural ancak bütün koşulları sağlandığında uygulanabilir. Koşul
-   değerlendirmesini ve ileri/geri zincirleme motorunu Rol 8 yazar.
+3. Bir kural ancak bütün koşulları sağlandığında uygulanabilir. Mevcut Rol 8
+   API'si `separate_rules`, `forward_chaining`, `evaluate_final_rules` ile
+   çalışır (`src/rules/inference_engine.py`). `separate_rules`, ek nihai
+   alanları `FINAL_FACT_VALUES` üzerinden tanır; motor kodu değişmemiştir.
 4. Ara riskleri çalışma olgularına ekle; başlangıç olgularını değiştirme.
    Aynı kuralı aynı hasta değerlendirmesinde tekrar tekrar çalıştırma ve yeni
    ara olgu oluşmadığında ara olgu zincirlemesini bitir.
@@ -317,12 +337,13 @@ veya hastanın sağlıklı olduğunu belirtmez. Hiçbir kuralın eşleşmemesi d
    metni katalogdan gelir; dinamik açıklama ve iz mekanizması Rol 8'e aittir.
 
 `decision.review_level`, Rol 9'un aciliyet çıktısı değildir ve onu değiştirmez.
-Henüz kesinleşmemiş bulanık çıktı sözleşmesine bağlı kural eklenmemiştir.
+`indicator.*` alanları da bulanık çıktıyı değiştirmez. §5'teki bulanık çıktı
+sözleşmesine bağlı kural eklenmemiştir.
 
 ### 4.5. Beklenen zincirleme örnekleri ve doğrulama API'si
 
 Örnek hasta: `PatientData(age=70, temperature=39.0, heart_rate=110,
-lab_results={"crp": 20.0})`. Rol 8 motoru eklendiğinde beklenen bağlantılar:
+lab_results={"crp": 20.0})`. Mevcut Rol 8 motoruyla test edilen bağlantılar:
 
 ```text
 temperature=39 → R002 → risk.fever=True ──────────────────┐
@@ -330,15 +351,17 @@ heart_rate=110 → R004 → risk.fast_heart_rate=True ────────�
 lab.crp=20    → R012 → risk.inflammation_marker=True ─────┘
                      → risk.combined_inflammation=True
                      → R017 → decision.review_level=priority_review (aday)
+                     → R021 → indicator.inflammatory_pattern=present
 age=70        → R001 → risk.advanced_age=True (bağımsız olarak korunur)
 ```
 
 Çakışma demosu için `age=70`, `temperature=37`, `heart_rate=80`,
-`systolic_bp=80`, `diastolic_bp=50`, `pain_level=2`, `chest_pain=False`
+`systolic_bp=85`, `diastolic_bp=50`, `pain_level=2`, `chest_pain=False`
 girdileri seçilebilir. Statik kural yapısına göre R001 ve R006 → R016 → R019
 öncelikli adayı, R020 rutin adayı destekler. Motor bu adayları ürettikten sonra
-`resolve_conflicts` R019'u seçer. Hasta üzerinden adayların üretilmesi henüz
-uygulanmamıştır; bu örnekler çalışan çıkarım motoru sonuçları değildir.
+`resolve_conflicts` inceleme alanında R019'u seçer. R023 ayrıca
+`indicator.age_low_bp_pattern="present"` üretir; bu bağımsız gösterge elenmez.
+Bu akış mevcut Rol 8 motoruyla entegrasyon testinde doğrulanmıştır.
 
 - `validate_rule(rule: dict) -> None`: Tek kuralın alanlarını, kimlik biçimini,
   koşullarını, olgu türlerini, sonuçlarını ve pozitif önceliğini doğrular.
@@ -354,8 +377,10 @@ Katalog testleri kural yapısını, örnek zincirlerin statik bağlantılarını
 ara olgu grafiğinin döngüsüzlüğünü ve başlangıç adlarından yapısal
 erişilebilirliği doğrular. Yapısal erişilebilirlik, sayısal koşulların aynı
 hastada gerçekten sağlanabilir olduğunu kanıtlamaz. Ayrı çakışma çözümü
-testleri uygulanabilir kabul edilen adayları kullanır; çıkarım motoru ve
-dinamik açıklama mekanizması çalıştırılmaz.
+testleri uygulanabilir kabul edilen adayları kullanır. Yeni
+`tests/test_risk_indicators.py` testleri ise gerçek hasta simülasyonlarıyla
+mevcut Rol 8 motorunu ve açıklama API'sini uçtan uca çalıştırır; aynı girdide
+R001–R020 ile yeni kataloğun inceleme düzeyi sonuçlarını da karşılaştırır.
 
 ### 4.6. Çakışma çözümü API'si
 
@@ -410,15 +435,160 @@ destekleyici ID'ler `["R018", "R019", "R017"]` olur ve hiçbiri elenmez.
 
 Rol 7'nin toplu açıklaması ve hasta senaryoları: `docs/KURAL_TABANI.md`.
 
+### 4.7. Ek göstergeler: Rol 8 ve Rol 10 kullanım örneği
+
+Yeni bir sonuç sarmalayıcısı eklenmez: `evaluate_final_rules` çıktısındaki
+`decision["facts"]` sözlüğü mevcut inceleme düzeyi yanında ek anahtarlar taşır.
+`supporting_rules`, `winners`, `rejected` biçimleri ve seçim politikası aynıdır.
+Çakışma aynı olgu adı içinde çözülür; farklı gösterge alanları birbirini veya
+`decision.review_level` sonucunu elemez. Nihai göstergeler yalnız ara olgu
+zincirlemesi bittikten sonra değerlendirilir.
+
+```python
+from src.rules.patient_model import PatientData, patient_to_facts
+from src.rules.knowledge_base import get_rules
+from src.rules.inference_engine import (
+    separate_rules, forward_chaining, evaluate_final_rules,
+)
+
+patient = PatientData(
+    age=70, temperature=39.0, heart_rate=110, systolic_bp=85,
+    diastolic_bp=50, chest_pain=True,
+    lab_results={"crp": 20.0, "troponin_positive": True},
+)
+intermediate, final = separate_rules(get_rules())
+chain = forward_chaining(patient_to_facts(patient), intermediate)
+result = evaluate_final_rules(chain["facts"], final)
+# result["decision"]["facts"] (anahtar sırası anlam taşımaz):
+# {"decision.review_level": "priority_review",
+#  "indicator.inflammatory_pattern": "present",
+#  "indicator.chest_troponin_pattern": "present",
+#  "indicator.age_low_bp_pattern": "present"}
+```
+
+Şevval'in mevcut `explain_inference` ve `explain_rule_dependencies` fonksiyonları
+ek nihai kuralları ve kaynaklarını genel alan döngüleriyle açıklar; motor ve
+açıklama modüllerinde değişiklik gerekmez. Sonuç tüketicileri `facts` içinde
+yalnız bir anahtar olduğunu varsaymamalıdır.
+
+Atalay'ın Hasta Girişi sekmesi aynı API'leri çağırır ve bütün nihai olguları
+`ortak_durum["karar_olgulari"]` içine aktarır. Ek göstergeler mevcut ayrıntılı
+açıklama metninde görünür. Ayrı ve anlaşılır bir özet için GUI, `indicator.*`
+alanlarını §4.2 tablosundaki Türkçe adlarla listeleyebilir. Ajan/PEAS özeti
+halen yalnız `decision.review_level` okur; risk gösterge özeti için bu alanların
+ayrıca okunması gerekir. GUI dosyaları bu revizyonda değiştirilmemiştir.
+Göstergelerin yokluğu "risk yok" veya "sağlıklı" olarak gösterilmemelidir.
+
 ## 5. Bulanık triyaj çıktısı (Rol 9 üretir)
-- Çıkış: aciliyet katsayısı (0-100 aralığı gibi): **Karar:**
-- Hasta verisini hangi formatta alır: bkz. bölüm 3
+- Hasta verisini hangi formatta alır: bkz. bölüm 3 (`src.rules.patient_model.PatientData`, salt-okunur).
+- Fonksiyon imzası: `from src.fuzzy import evaluate_fuzzy_triage` -> `evaluate_fuzzy_triage(patient: PatientData, *, step: float = 0.5) -> dict`
+- Çıkış: aciliyet katsayısı (0–100 aralığı): **Karar:** `dict` sözlüğü döndürülür:
+  - `urgency_score`: `float | None` — Centroid yöntemiyle hesaplanan `0.0–100.0` arası aciliyet katsayısı. Tüm vital bulgular eksikse veya yalnızca kısmi normal ölçümler mevcut olup karar üretmeye yetecek anormallik tetiklenmemişse `None` döner.
+  - `urgency_level`: `str` — `"low"` ($<30$), `"moderate"` ($30\text{–}55.99$), `"high"` ($56\text{–}77.99$), `"critical"` ($\ge 78$) veya karar üretmeye yetecek veri yoksa (tüm vitaller eksikse ya da yalnızca kısmi normal ölçüm varsa) `"insufficient_data"`. Arayüz (Rol 10) bu durumda kullanıcıya eksik parametreleri göstermek için `missing_inputs` listesini ekranda sunmalıdır.
+  - `memberships`: `dict[str, dict[str, float]]` — Yalnızca `None` olmayan girişlerin dilsel küme üyelik dereceleri.
+  - `fired_rules`: `list[dict]` — Ateşleme gücü $> 0$ olan kuralların `id`, `description`, `strength`, `consequent` kayıtları.
+  - `used_inputs`: `list[str]` — Hesaplamaya katılan vital alan adları.
+  - `missing_inputs`: `list[str]` — `None` olduğu için hesaba katılmayan vital alan adları.
+- Ayrıntılı matematiksel model ve formüller: `docs/BULANIK_MODEL.md`.
 
 ## 6. Oyun durumu formatı (Rol 5 üretir; Rol 6 aynısını kullanır)
-- Durum (kaynak sayıları, sıra kimde): **Karar:**
-- Hamleler: **Karar:**
-- Statik değerlendirme fonksiyonu girdisi/çıktısı: **Karar:**
-- Not: Minimax ve Alfa-Beta **aynı oyun ağacı** üzerinde karşılaştırılacak.
+
+Kaynak paylaşımı, Acil Vaka Triyaj Masası (MAX) ile Planlı Operasyon Yönetimi (MIN)
+arasında iki oyunculu sıfır toplamlı bir oyun olarak modellenir. **Puanlar ve yatak
+ihtiyaçları örnek oyun verisidir; gerçek tıbbi karar ölçütü değildir.**
+
+| Dosya | Sorumlu | İçerik |
+|---|---|---|
+| `src/adversarial/resource_game.py` | Rol 5 | Durum, hamleler, geçiş, bitiş testi |
+| `src/adversarial/minimax.py` | Rol 5 | `minimax_search` |
+| `src/adversarial/evaluation.py` | Rol 6 | `evaluate` (statik değerlendirme) |
+| `src/adversarial/alpha_beta.py` | Rol 6 | `alpha_beta_search` |
+| `src/adversarial/comparison.py` | Rol 6 | `compare_algorithms`, senaryo tablosu |
+
+### 6.1. Durum
+
+- **Karar:** Durum bir `dict`tir. Hastalar `{"id": str, "score": int, "beds": int}`
+  biçimindedir; `beds` 1 veya 2'dir.
+
+```python
+{
+    "remaining_beds": 4,
+    "emergency_patients": [{"id": "A1", "score": 90, "beds": 2}, ...],  # MAX, seçilmemiş
+    "planned_patients":   [{"id": "P1", "score": 85, "beds": 2}, ...],  # MIN, seçilmemiş
+    "allocated_emergency": [],   # MAX'ın seçtiği hastalar
+    "allocated_planned": [],     # MIN'in seçtiği hastalar
+    "current_player": "MAX",     # "MAX" veya "MIN"; MAX başlar
+}
+```
+
+- Örnek başlangıç durumu `create_initial_state()` ile her çağrıda yeniden oluşturulur.
+- Hiçbir fonksiyon kendisine verilen durumu değiştirmez; yeni durum `deepcopy` ile üretilir.
+
+### 6.2. Hamleler ve bitiş
+
+- **Karar:** Hamle, hasta kimliğidir (`"A2"`, `"P1"`). Yasal hamleler, sırası gelen
+  oyuncunun seçilmemiş ve `beds <= remaining_beds` olan hastalarıdır; kimlik sırasıyla
+  döner.
+- Seçilen hasta tahsis listesine taşınır, `beds` kalan yataktan düşülür, sıra rakibe geçer.
+- Sırası gelen oyuncunun yasal hamlesi yoksa ama rakibinin varsa tek hamle `"PAS"`'tır;
+  yalnızca sıra değişir.
+- İki oyuncunun da yasal hamlesi yoksa oyun biter.
+- Yasal olmayan hamle `ValueError` üretir.
+- Fonksiyonlar: `get_legal_moves(state) -> list[str]`,
+  `apply_move(state, move) -> dict`, `is_terminal(state) -> bool`.
+
+### 6.3. Statik değerlendirme
+
+- **Karar:** `evaluate(state) -> int`
+
+  `E(s) = Σ score(allocated_emergency) − Σ score(allocated_planned)`
+
+  Pozitif değer MAX, negatif değer MIN lehinedir. Oyun sonunda ve derinlik sınırında
+  aynı fonksiyon kullanılır; Minimax ve Alfa-Beta bu fonksiyonu ortak çağırır.
+
+### 6.4. Arama kuralları (Minimax ve Alfa-Beta ortak)
+
+- `depth_limit`, ileriye bakılan hamle (ply) sayısıdır; `"PAS"` da 1 hamledir.
+  Tamsayı olmayan değer `TypeError`, negatif değer `ValueError` üretir.
+- Kalan derinlik 0 veya durum bitmişse `evaluate(state)` döner.
+- Çocuklar `get_legal_moves` sırasıyla denenir. En iyi hamle yalnızca kesin daha iyi
+  değerde değişir; eşitlikte ilk bulunan hamle korunur.
+- Özyinelemeli fonksiyonun her çağrısı (kök ve `"PAS"` durumları dahil) 1 ziyaret
+  edilen düğümdür.
+- Alfa-Beta'da `alpha >= beta` olduğunda kalan çocuklar denenmez ve `cutoffs` 1 artar.
+
+### 6.5. Sonuç formatı
+
+- `minimax_search(state, depth_limit)` ve `alpha_beta_search(state, depth_limit)`:
+
+| Anahtar | Anlam |
+|---|---|
+| `algorithm` | `"Minimax"` veya `"Alpha-Beta"` |
+| `best_move` | Kökte seçilen hamle; kök bitiş durumuysa veya derinlik 0 ise `None` |
+| `value` | Kökün değeri |
+| `visited_nodes` | Ziyaret edilen düğüm sayısı |
+| `execution_time` | Saniye (`perf_counter`) |
+| `depth_limit` | Kullanılan derinlik |
+| `cutoffs` | Yalnız Alfa-Beta: budama sayısı |
+
+- `compare_algorithms(state, depth_limit)` iki algoritmayı aynı durum ve derinlikle
+  çalıştırır; `minimax`, `alpha_beta`, `same_decision`, `pruned_nodes`
+  (Minimax düğüm − Alfa-Beta düğüm), `cutoffs` ve `savings_percent` döndürür.
+- GUI'deki Türkçe anahtarlara eşleme Rol 10 tarafından yapılır.
+- Not: Minimax ve Alfa-Beta **aynı oyun ağacı** üzerinde karşılaştırılır.
+
+### 6.6. Kontrol sonuçları
+
+Senaryo tablosu: `python -m src.adversarial.comparison`
+
+| Senaryo | Derinlik | Hamle | Minimax düğüm | Alfa-Beta düğüm | Budanan | Tasarruf |
+|---|---:|---|---:|---:|---:|---:|
+| Örnek (4 yatak, 3+3) | tam | A2 | 31 | 17 | 14 | %45.16 |
+| Orta (6 yatak, 4+4) | tam | A2 | 429 | 104 | 325 | %75.76 |
+| Büyük (8 yatak, 5+5) | tam | A1 | 4395 | 404 | 3991 | %90.81 |
+
+Bütün senaryolarda iki algoritma aynı hamleyi ve değeri bulur.
+
 
 ## 7. Demo akışı (Rol 1 + Rol 10)
 Hasta gelir → bulanık triyaj (aciliyet) → kural motoru (ön tanı + açıklama) → kaynak paylaşımı (Minimax/Alfa-Beta) → rota (arama).

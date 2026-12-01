@@ -2,10 +2,13 @@
 
 Sekmeler:
     1. Hasta Girişi / Kural Karar  (kural tabanı + çıkarım zinciri adımı)
-    2. Arama                       (hastane navigasyonu)
-    3. Ajan / PEAS                 (sahte veri)
-    4. Minimax / Alfa-Beta         (sahte veri)
-    5. Bulanık Mantık              (sahte veri)
+    2. Arama                       (BFS, DFS, UCS, Greedy, A* + hastane grafı ve düğüm sayısı grafiği)
+    3. Ajan / PEAS                 (gerçek belge: docs/PEAS_ORTAM.md)
+    4. Minimax / Alfa-Beta         (gerçek modül: src/adversarial/ + derinliğe göre düğüm grafiği)
+    5. Bulanık Mantık              (gerçek modül: src/fuzzy/)
+
+Grafikler matplotlib ile pencerenin içine gömülüdür (FigureCanvasTkAgg, src/gui/grafikler.py);
+matplotlib kurulu değilse grafik alanlarında bilgi mesajı gösterilir.
 
 Çalıştırma (proje kök klasöründen):
     python -m src.gui.ana_pencere
@@ -33,12 +36,24 @@ from src.gui.diger_sekmeler import (
     bulanik_sekmesi_olustur,
 )
 
+# Grafiklerin metin çıktılarıyla yan yana rahat görüneceği pencere boyutu.
+PENCERE_GENISLIGI = 1320
+PENCERE_YUKSEKLIGI = 800
+
+
+def pencere_boyutunu_ayarla(pencere):
+    """Pencereyi grafikler için uygun boyuta getirir; ekran daha küçükse ekrana sığdırır."""
+    genislik = min(PENCERE_GENISLIGI, pencere.winfo_screenwidth() - 40)
+    yukseklik = min(PENCERE_YUKSEKLIGI, pencere.winfo_screenheight() - 90)
+    pencere.geometry(str(genislik) + "x" + str(yukseklik))
+    pencere.minsize(min(960, genislik), min(600, yukseklik))
+
 
 def pencere_olustur():
     """Pencereyi ve sekmeleri kurar, mainloop başlatmadan pencereyi döndürür."""
     pencere = tk.Tk()
     pencere.title("Akıllı Hastane ve Otonom Acil Müdahale Sistemi")
-    pencere.geometry("1050x620")
+    pencere_boyutunu_ayarla(pencere)
 
     sekmeler = ttk.Notebook(pencere)
     sekmeler.pack(fill="both", expand=True, padx=6, pady=6)
