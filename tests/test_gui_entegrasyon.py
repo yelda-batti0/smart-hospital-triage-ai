@@ -31,6 +31,7 @@ from src.gui import diger_sekmeler as diger
 from src.gui import arama_sekmesi as arama
 from src.gui import grafikler
 from src.gui import peas_belgesi
+from src.rules.inference_engine import evaluate_rule_based_triage
 from src.rules.patient_model import PatientData, patient_to_facts
 from src.search import hospital_graph
 from src.search.informed_search import a_star, greedy_best_first
@@ -445,6 +446,79 @@ class FormTesti(unittest.TestCase):
         sekme.analiz_et()
 
         self.assertEqual(str(sekme.sonuc_kutusu.cget("state")), "disabled")
+
+    # --- risk göstergeleri (indicator.* = present) ---
+
+    GOSTERGE_BASLIGI = "=== RİSK GÖSTERGELERİ"
+
+    def test_yas_ve_dusuk_tansiyon_senaryosunda_karar_ve_present_gosterge(self):
+        self.doldur(
+            age=70, temperature=37, heart_rate=80, systolic_bp=85,
+            diastolic_bp=70, pain_level=2, chest_pain="Hayır",
+        )
+
+        sekme.analiz_et()
+
+        rapor = self.rapor_oku()
+        self.assertIn("decision.review_level = priority_review", rapor)
+        self.assertIn("İnceleme düzeyi: Öncelikli inceleme adayı", rapor)
+        gostergeler = bolum_satirlari(rapor, self.GOSTERGE_BASLIGI)
+        self.assertIn("- age_low_bp_pattern = present", gostergeler)
+        self.assertTrue(any(satir.startswith("R023 - ") for satir in gostergeler))
+        self.assertEqual(
+            ortak.ortak_durum["karar_olgulari"],
+            {
+                "decision.review_level": "priority_review",
+                "indicator.age_low_bp_pattern": "present",
+            },
+        )
+        # Ortak durumdaki olgular yalnızca başlangıç olgularıdır; ara olgular karışmaz.
+        self.assertEqual(
+            ortak.ortak_durum["olgular"], patient_to_facts(ortak.ortak_durum["hasta"])
+        )
+
+    def test_present_gosterge_yoksa_bilgi_satiri_yazar(self):
+        self.doldur(age=30)
+
+        sekme.analiz_et()
+
+        self.assertEqual(
+            bolum_satirlari(self.rapor_oku(), self.GOSTERGE_BASLIGI),
+            ["Present durumunda risk göstergesi yok."],
+        )
+
+    def test_birden_fazla_present_gosterge_gercek_modulle_ayni_listelenir(self):
+        self.doldur(
+            age=70, temperature=39, heart_rate=110, systolic_bp=85, crp=24,
+            chest_pain="Evet", troponin_positive="Pozitif",
+        )
+
+        sekme.analiz_et()
+
+        gercek = evaluate_rule_based_triage(ortak.ortak_durum["hasta"])
+        beklenen = []
+        for olgu_adi, deger in gercek["final_result"]["decision"]["facts"].items():
+            if olgu_adi.startswith("indicator.") and deger == "present":
+                beklenen.append("- " + olgu_adi[len("indicator."):] + " = present")
+        gostergeler = bolum_satirlari(self.rapor_oku(), self.GOSTERGE_BASLIGI)
+        listelenen = [satir for satir in gostergeler if satir.startswith("- ")]
+        self.assertEqual(len(beklenen), 3)
+        self.assertEqual(listelenen, beklenen)
+
+    def test_yalnizca_present_durumundaki_gostergeler_satira_doner(self):
+        kural = {"id": "R999", "name": "Deneme kuralı"}
+        karar = {
+            "facts": {
+                "decision.review_level": "priority_review",
+                "indicator.var_olan": "present",
+                "indicator.olmayan": "absent",
+            },
+            "winners": {"indicator.var_olan": kural},
+        }
+
+        satirlar = sekme.present_gosterge_satirlari(karar)
+
+        self.assertEqual(satirlar, ["  - var_olan = present", "      R999 - Deneme kuralı"])
 
 
 class MinimaxSekmesiTesti(unittest.TestCase):

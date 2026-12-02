@@ -3,12 +3,9 @@
 Akış (hepsi gerçek modüllerdir, sahte veri yoktur):
     1. Kullanıcı formu doldurur.
     2. Form değerlerinden PatientData oluşturulur (doğrulamayı PatientData yapar).
-    3. patient_to_facts ile başlangıç olguları çıkarılır.
-    4. get_rules ile kurallar alınır, separate_rules ara ve nihai kurallara ayırır.
-    5. forward_chaining ara olguları üretir (ileri zincirleme).
-    6. evaluate_final_rules nihai karar adaylarını bulur ve resolve_conflicts
-       ile çakışmayı çözer.
-    7. explain_inference ve explain_rule_dependencies adım adım açıklama üretir.
+    3. evaluate_rule_based_triage (src/rules/inference_engine.py) uçtan uca çıkarımı
+       yapar: ileri zincirleme, çakışma çözümü ve adım adım açıklama.
+    4. Nihai karar ve "present" durumundaki risk göstergeleri ayrı başlıkta gösterilir.
 
 Boş bırakılan alan "bilinmiyor" demektir ve PatientData'ya None olarak gider.
 Bu ekran tıbbi karar üretmez; yalnızca eğitim simülasyonudur.
@@ -18,9 +15,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from src.rules.patient_model import PatientData, patient_to_facts
-from src.rules.knowledge_base import get_rules
-from src.rules.inference_engine import separate_rules, forward_chaining, evaluate_final_rules
-from src.rules.explanation import explain_inference, explain_rule_dependencies
+from src.rules.inference_engine import evaluate_rule_based_triage
 from src.gui.yazi_yardimci import sozlugu_yaziya_cevir, metin_kutusuna_yaz
 from src.gui.ortak_durum import hasta_bilgisini_kaydet, hasta_bilgisini_sil
 
@@ -45,6 +40,9 @@ KARAR_ADLARI = {
     "priority_review": "Öncelikli inceleme adayı",
     "routine_review": "Rutin inceleme adayı",
 }
+
+# Kural tabanının risk göstergesi olguları "indicator." ile başlar; değeri "present" olur.
+GOSTERGE_ONEKI = "indicator."
 
 # Ekrandaki kutuları burada tutuyoruz ki fonksiyonlar onlara ulaşabilsin.
 giris_kutulari = {}
@@ -106,14 +104,31 @@ def hasta_olustur():
     return hasta
 
 
-def rapor_olustur(olgular, zincir, nihai):
+def present_gosterge_satirlari(karar):
+    """Karar sözlüğünden "present" durumundaki risk göstergelerini satırlara çevirir.
+
+    karar: evaluate_rule_based_triage sonucundaki final_result["decision"].
+    """
+    satirlar = []
+    for olgu_adi, deger in karar["facts"].items():
+        if olgu_adi.startswith(GOSTERGE_ONEKI) and deger == "present":
+            kural = karar["winners"][olgu_adi]
+            kisa_ad = olgu_adi[len(GOSTERGE_ONEKI):]
+            satirlar.append("  - " + kisa_ad + " = present")
+            satirlar.append("      " + kural["id"] + " - " + kural["name"])
+    if not satirlar:
+        satirlar.append("  Present durumunda risk göstergesi yok.")
+    return satirlar
+
+
+def rapor_olustur(olgular, sonuc):
     """Ekranda gösterilecek sonuç yazısını hazırlar.
 
     olgular: patient_to_facts çıktısı (başlangıç olguları).
-    zincir: forward_chaining çıktısı (facts, fired_rule_ids, trace).
-    nihai: evaluate_final_rules çıktısı (candidates, decision, final_trace).
+    sonuc: evaluate_rule_based_triage çıktısı
+           (facts, final_result, explanation, dependencies).
     """
-    karar = nihai["decision"]
+    karar = sonuc["final_result"]["decision"]
     satirlar = []
 
     satirlar.append("=== HASTA OLGULARI (patient_to_facts) ===")
@@ -123,18 +138,18 @@ def rapor_olustur(olgular, zincir, nihai):
     satirlar.append("")
     satirlar.append("=== ÜRETİLEN ARA OLGULAR (ileri zincirleme) ===")
     ara_olgu_var = False
-    for olgu_adi in zincir["facts"]:
+    for olgu_adi in sonuc["facts"]:
         if olgu_adi not in olgular:
             ara_olgu_var = True
-            satirlar.append("  " + olgu_adi + ": " + str(zincir["facts"][olgu_adi]))
+            satirlar.append("  " + olgu_adi + ": " + str(sonuc["facts"][olgu_adi]))
     if not ara_olgu_var:
         satirlar.append("  Hiçbir ara olgu üretilmedi.")
 
-    # Adım adım açıklamayı Rol 8'in explanation modülü hazırlar.
+    # Adım adım açıklama ve kural bağımlılıkları Rol 8'in sonucunda hazır gelir.
     satirlar.append("")
-    satirlar.append(explain_inference(zincir["trace"], nihai))
+    satirlar.append(sonuc["explanation"])
     satirlar.append("")
-    satirlar.append(explain_rule_dependencies(zincir["trace"], nihai["final_trace"]))
+    satirlar.append(sonuc["dependencies"])
 
     satirlar.append("")
     satirlar.append("=== SONUÇ ===")
@@ -147,6 +162,10 @@ def rapor_olustur(olgular, zincir, nihai):
         satirlar.append("İnceleme düzeyi üretilemedi: girilen değerlerle hiçbir nihai kural sağlanmadı.")
 
     satirlar.append("")
+    satirlar.append("=== RİSK GÖSTERGELERİ (present olanlar) ===")
+    satirlar.extend(present_gosterge_satirlari(karar))
+
+    satirlar.append("")
     satirlar.append("Bu çıktı eğitim simülasyonudur; tıbbi tanı veya tedavi önerisi değildir.")
 
     return "\n".join(satirlar)
@@ -156,22 +175,19 @@ def analiz_et():
     """Analiz et düğmesine basılınca çalışır."""
     try:
         hasta = hasta_olustur()
+        # Başlangıç olguları ortak durumda tutulur (ara olgular karışmasın).
         olgular = patient_to_facts(hasta)
 
-        # Kuralları ara olgu ve nihai karar kuralları olarak ayır.
-        ara_kurallar, nihai_kurallar = separate_rules(get_rules())
-
-        # Önce ara olgular üretilir, sonra nihai karar kuralları değerlendirilir.
-        zincir = forward_chaining(olgular, ara_kurallar)
-        nihai = evaluate_final_rules(zincir["facts"], nihai_kurallar)
+        # Uçtan uca kural tabanlı çıkarım Rol 8'in modülünden gelir.
+        sonuc = evaluate_rule_based_triage(hasta)
     except (TypeError, ValueError) as hata:
         durum_etiketi.config(text="Hata: " + str(hata), foreground="red")
         return
 
     # Diğer sekmelerin (Ajan/PEAS, Bulanık Mantık) kullanması için kaydet.
-    hasta_bilgisini_kaydet(hasta, olgular, nihai["decision"]["facts"])
+    hasta_bilgisini_kaydet(hasta, olgular, sonuc["final_result"]["decision"]["facts"])
 
-    yazi = rapor_olustur(olgular, zincir, nihai)
+    yazi = rapor_olustur(olgular, sonuc)
     metin_kutusuna_yaz(sonuc_kutusu, yazi)
     durum_etiketi.config(
         text="Analiz tamamlandı. Hasta bilgisi Ajan/PEAS ve Bulanık Mantık sekmelerine aktarıldı.",
