@@ -247,3 +247,17 @@ def test_patient_immutability_and_type_check() -> None:
 
     with pytest.raises(TypeError):
         evaluate_fuzzy_triage({"age": 50, "temperature": 38.5})  # type: ignore[arg-type]
+
+with pytest.raises(TypeError):
+        evaluate_fuzzy_triage({"age": 50, "temperature": 38.5})  # type: ignore[arg-type]
+
+
+def test_or_rule_takes_maximum_when_both_known() -> None:
+    """OR kuralinda iki degisken de biliniyorsa maksimum alinmali (min degil)."""
+    memberships = {
+        "temperature": fuzzify_variable("temperature", 40.0),
+        "systolic_bp": fuzzify_variable("systolic_bp", 118),
+    }
+    rules_by_id = {rule["id"]: rule for rule in get_fuzzy_rules()}
+    assert memberships["systolic_bp"]["hipotansiyon"] == 0.0
+    assert evaluate_rule_strength(rules_by_id["FR16"], memberships) == 1.0
