@@ -248,8 +248,6 @@ def test_patient_immutability_and_type_check() -> None:
     with pytest.raises(TypeError):
         evaluate_fuzzy_triage({"age": 50, "temperature": 38.5})  # type: ignore[arg-type]
 
-with pytest.raises(TypeError):
-        evaluate_fuzzy_triage({"age": 50, "temperature": 38.5})  # type: ignore[arg-type]
 
 
 def test_or_rule_takes_maximum_when_both_known() -> None:
