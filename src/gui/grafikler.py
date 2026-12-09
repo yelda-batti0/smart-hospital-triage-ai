@@ -38,13 +38,36 @@ YUZEY = "#fcfcfb"           # grafik zemini
 BIRINCIL_YAZI = "#0b0b0b"   # başlık, düğüm adları, seçili değerler
 IKINCIL_YAZI = "#52514e"    # alt başlık, değer etiketleri
 SOLUK_YAZI = "#898781"      # eksen yazıları, kenar süreleri, sıradan düğümler
-IZGARA = "#e1e0d9"          # ince yatay ızgara çizgileri
-EKSEN = "#c3c2b7"           # eksen çizgisi, graf kenarları, seçili olmayan çubuklar
+IZGARA = "#d2d1c8"          # yatay ızgara çizgileri (projeksiyonda kaybolmasın diye koyulaştırıldı)
+EKSEN = "#c3c2b7"           # eksen çizgisi, seçili olmayan çubuklar
+KENAR_RENGI = "#8f8e86"     # hastane grafındaki koridor çizgileri (projeksiyonda belirgin gri)
 MAVI = "#2a78d6"            # bulunan rota, seçili algoritma, Minimax
+KOYU_MAVI = "#1a56a0"       # seçili çubuğun kenar çizgisi
 TURUNCU = "#eb6834"         # hedef düğüm, Alfa-Beta
 SU_YESILI = "#1baf7a"       # başlangıç düğümü (kare işaret + adıyla birlikte)
 
 GRAFIK_DPI = 100
+
+# Projeksiyon ölçüleri: sunum ekrana yansıtılacağı için çizgiler kalın, işaretler ve yazılar
+# büyük tutulur. Hepsi tek yerde durur; gerekirse buradan topluca ayarlanır.
+BASLIK_PUNTO = 13
+ALT_BASLIK_PUNTO = 10.5
+EKSEN_PUNTO = 10.5          # eksen sayıları ve eksen adları
+ETIKET_PUNTO = 11           # düğüm adları, çubuk değerleri, uç değerleri
+KENAR_SURESI_PUNTO = 9.5
+ACIKLAMA_PUNTO = 10.5       # lejant
+KENAR_KALINLIGI = 2.4       # koridor çizgisi
+ROTA_KALINLIGI = 4.4        # bulunan rota
+DUGUM_BOYUTU = 11
+BASLANGIC_BOYUTU = 16
+HEDEF_BOYUTU = 15
+SERI_KALINLIGI = 3.2        # Minimax ve Alfa-Beta çizgileri
+SERI_NOKTA_BOYUTU = 8
+SECILI_NOKTA_BOYUTU = 13
+SECILI_CIZGI_KALINLIGI = 2.2
+IZGARA_KALINLIGI = 1.1
+CUBUK_GENISLIGI = 0.3
+SECILI_CUBUK_KENARI = 2.2
 
 GRAF_BASLIGI = "Hastane grafı"
 DUGUM_GRAFIGI_BASLIGI = "5 arama algoritmasının genişlettiği düğüm sayısı"
@@ -87,13 +110,13 @@ def eksen_hazirla(tuval, baslik, alt_baslik):
     # Alt başlık, başlığın boşluğuna (pad) yerleşir; satır sayısı kadar yer ayrılır.
     satir_sayisi = alt_baslik.count("\n") + 1 if alt_baslik else 0
     eksen.set_title(
-        baslik, loc="left", fontsize=10, fontweight="bold", color=BIRINCIL_YAZI,
-        pad=6 + 12 * satir_sayisi,
+        baslik, loc="left", fontsize=BASLIK_PUNTO, fontweight="bold", color=BIRINCIL_YAZI,
+        pad=8 + 15 * satir_sayisi,
     )
     if alt_baslik:
         eksen.annotate(
-            alt_baslik, xy=(0, 1), xycoords="axes fraction", xytext=(0, 5),
-            textcoords="offset points", ha="left", va="bottom", fontsize=8.5,
+            alt_baslik, xy=(0, 1), xycoords="axes fraction", xytext=(0, 6),
+            textcoords="offset points", ha="left", va="bottom", fontsize=ALT_BASLIK_PUNTO,
             color=IKINCIL_YAZI, annotation_clip=False, gid="alt_baslik",
         )
     return eksen
@@ -104,10 +127,11 @@ def sade_eksen_bicimi(eksen):
     eksen.spines["top"].set_visible(False)
     eksen.spines["right"].set_visible(False)
     eksen.spines["left"].set_visible(False)
-    eksen.spines["bottom"].set_color(EKSEN)
-    eksen.tick_params(axis="both", length=0, labelsize=8, labelcolor=SOLUK_YAZI)
-    eksen.tick_params(axis="x", labelcolor=IKINCIL_YAZI)
-    eksen.grid(axis="y", color=IZGARA, linewidth=0.8)
+    eksen.spines["bottom"].set_color(SOLUK_YAZI)
+    eksen.spines["bottom"].set_linewidth(1.4)
+    eksen.tick_params(axis="both", length=0, labelsize=EKSEN_PUNTO, labelcolor=IKINCIL_YAZI)
+    eksen.tick_params(axis="x", labelcolor=BIRINCIL_YAZI)
+    eksen.grid(axis="y", color=IZGARA, linewidth=IZGARA_KALINLIGI)
     eksen.set_axisbelow(True)
     eksen.yaxis.set_major_locator(MaxNLocator(integer=True))
 
@@ -120,7 +144,7 @@ def bilgi_mesaji_ciz(tuval, baslik, mesaj):
     eksen.set_axis_off()
     eksen.text(
         0.5, 0.5, mesaj, transform=eksen.transAxes, ha="center", va="center",
-        fontsize=9, color=SOLUK_YAZI, wrap=True, gid="bilgi_mesaji",
+        fontsize=ETIKET_PUNTO, color=IKINCIL_YAZI, wrap=True, gid="bilgi_mesaji",
     )
     tuval.draw()
 
@@ -148,10 +172,13 @@ def hastane_grafini_ciz(tuval, graf, dugumler, baslangic=None, hedef=None, rota=
             cizilen_kenarlar.append(kenar)
             x1, y1 = dugumler[dugum]["x"], dugumler[dugum]["y"]
             x2, y2 = dugumler[komsu]["x"], dugumler[komsu]["y"]
-            eksen.plot([x1, x2], [y1, y2], color=EKSEN, linewidth=1.2, zorder=1, gid="kenar")
+            eksen.plot(
+                [x1, x2], [y1, y2], color=KENAR_RENGI, linewidth=KENAR_KALINLIGI,
+                solid_capstyle="round", zorder=1, gid="kenar",
+            )
             eksen.text(
-                (x1 + x2) / 2, (y1 + y2) / 2, str(graf[dugum][komsu]), fontsize=7,
-                color=SOLUK_YAZI, ha="center", va="center", zorder=3, gid="kenar_suresi",
+                (x1 + x2) / 2, (y1 + y2) / 2, str(graf[dugum][komsu]), fontsize=KENAR_SURESI_PUNTO,
+                fontweight="bold", color=IKINCIL_YAZI, ha="center", va="center", zorder=3, gid="kenar_suresi",
                 bbox={"boxstyle": "round,pad=0.15", "facecolor": YUZEY, "edgecolor": "none"},
             )
 
@@ -160,7 +187,7 @@ def hastane_grafini_ciz(tuval, graf, dugumler, baslangic=None, hedef=None, rota=
     if len(rota) >= 2:
         eksen.plot(
             [dugumler[d]["x"] for d in rota], [dugumler[d]["y"] for d in rota],
-            color=MAVI, linewidth=2.6, solid_capstyle="round", solid_joinstyle="round",
+            color=MAVI, linewidth=ROTA_KALINLIGI, solid_capstyle="round", solid_joinstyle="round",
             zorder=2, gid="rota", label="Bulunan rota",
         )
 
@@ -169,40 +196,41 @@ def hastane_grafini_ciz(tuval, graf, dugumler, baslangic=None, hedef=None, rota=
     adlar = sorted(dugumler)
     eksen.plot(
         [dugumler[d]["x"] for d in adlar], [dugumler[d]["y"] for d in adlar],
-        linestyle="none", marker="o", markersize=7, color=SOLUK_YAZI,
-        markeredgecolor=YUZEY, markeredgewidth=1.5, zorder=4, gid="dugumler", label="Düğüm",
+        linestyle="none", marker="o", markersize=DUGUM_BOYUTU, color=IKINCIL_YAZI,
+        markeredgecolor=YUZEY, markeredgewidth=2, zorder=4, gid="dugumler", label="Düğüm",
     )
     ara_dugumler = rota[1:-1]
     if ara_dugumler:
         eksen.plot(
             [dugumler[d]["x"] for d in ara_dugumler], [dugumler[d]["y"] for d in ara_dugumler],
-            linestyle="none", marker="o", markersize=7, color=MAVI,
-            markeredgecolor=YUZEY, markeredgewidth=1.5, zorder=5, gid="rota_dugumleri",
+            linestyle="none", marker="o", markersize=DUGUM_BOYUTU, color=MAVI,
+            markeredgecolor=YUZEY, markeredgewidth=2, zorder=5, gid="rota_dugumleri",
         )
     if baslangic in dugumler:
         eksen.plot(
             [dugumler[baslangic]["x"]], [dugumler[baslangic]["y"]], linestyle="none",
-            marker="s", markersize=10, color=SU_YESILI, markeredgecolor=YUZEY,
-            markeredgewidth=1.5, zorder=6, gid="baslangic", label="Başlangıç",
+            marker="s", markersize=BASLANGIC_BOYUTU, color=SU_YESILI, markeredgecolor=YUZEY,
+            markeredgewidth=2, zorder=6, gid="baslangic", label="Başlangıç",
         )
     if hedef in dugumler:
         eksen.plot(
             [dugumler[hedef]["x"]], [dugumler[hedef]["y"]], linestyle="none",
-            marker="D", markersize=9, color=TURUNCU, markeredgecolor=YUZEY,
-            markeredgewidth=1.5, zorder=6, gid="hedef", label="Hedef",
+            marker="D", markersize=HEDEF_BOYUTU, color=TURUNCU, markeredgecolor=YUZEY,
+            markeredgewidth=2, zorder=6, gid="hedef", label="Hedef",
         )
 
     # 4. Düğüm adları (koyu yazı, işaretin sağ üstünde; dikey kenarlardaki süre yazılarıyla çakışmaz).
     for ad in adlar:
         eksen.annotate(
-            ad, (dugumler[ad]["x"], dugumler[ad]["y"]), xytext=(5, 5), textcoords="offset points",
-            ha="left", va="bottom", fontsize=8, color=BIRINCIL_YAZI, zorder=7, gid="dugum_adi",
+            ad, (dugumler[ad]["x"], dugumler[ad]["y"]), xytext=(8, 7), textcoords="offset points",
+            ha="left", va="bottom", fontsize=ETIKET_PUNTO, fontweight="bold", color=BIRINCIL_YAZI,
+            zorder=7, gid="dugum_adi",
             bbox={"boxstyle": "round,pad=0.1", "facecolor": YUZEY, "edgecolor": "none", "alpha": 0.85},
         )
 
     eksen.margins(0.12)
     # Harita kare olduğu için yanda boş yer kalır; açıklama oraya konur, harita dikeyde büyür.
-    tuval.figure.legend(loc="outside right upper", ncols=1, fontsize=8, frameon=False)
+    tuval.figure.legend(loc="outside right upper", ncols=1, fontsize=ACIKLAMA_PUNTO, frameon=False)
     tuval.draw()
 
 
@@ -220,17 +248,26 @@ def dugum_sayisi_grafigini_ciz(tuval, algoritma_adlari, dugum_sayilari, maliyetl
 
     sira = list(range(len(algoritma_adlari)))
     renkler = []
+    kenar_renkleri = []
+    kenar_kalinliklari = []
     for ad in algoritma_adlari:
-        renkler.append(MAVI if ad == secili_algoritma else EKSEN)
-    eksen.bar(sira, dugum_sayilari, width=0.15, color=renkler, zorder=2, gid="cubuk")
+        secili = ad == secili_algoritma
+        renkler.append(MAVI if secili else EKSEN)
+        # Seçili çubuğun koyu mavi kenarı projeksiyonda vurguyu belirginleştirir.
+        kenar_renkleri.append(KOYU_MAVI if secili else EKSEN)
+        kenar_kalinliklari.append(SECILI_CUBUK_KENARI if secili else 0)
+    eksen.bar(
+        sira, dugum_sayilari, width=CUBUK_GENISLIGI, color=renkler, edgecolor=kenar_renkleri,
+        linewidth=kenar_kalinliklari, zorder=2, gid="cubuk",
+    )
 
     # Değer etiketleri çubuk uçlarında (beş çubuk olduğu için hepsi yazılır).
     for konum, sayi, ad in zip(sira, dugum_sayilari, algoritma_adlari):
         secili = ad == secili_algoritma
         eksen.annotate(
-            str(sayi), (konum, sayi), xytext=(0, 3), textcoords="offset points",
-            ha="center", va="bottom", fontsize=8, gid="deger_etiketi",
-            fontweight="bold" if secili else "normal",
+            str(sayi), (konum, sayi), xytext=(0, 4), textcoords="offset points",
+            ha="center", va="bottom", fontsize=ETIKET_PUNTO + 1 if secili else ETIKET_PUNTO,
+            gid="deger_etiketi", fontweight="bold",
             color=BIRINCIL_YAZI if secili else IKINCIL_YAZI,
         )
 
@@ -246,8 +283,8 @@ def dugum_sayisi_grafigini_ciz(tuval, algoritma_adlari, dugum_sayilari, maliyetl
             etiket.set_color(BIRINCIL_YAZI)
 
     eksen.set_xlim(-0.6, len(sira) - 0.4)
-    eksen.set_ylim(0, max(list(dugum_sayilari) + [1]) * 1.2)
-    eksen.set_ylabel("Genişletilen düğüm", fontsize=8, color=SOLUK_YAZI)
+    eksen.set_ylim(0, max(list(dugum_sayilari) + [1]) * 1.25)
+    eksen.set_ylabel("Genişletilen düğüm", fontsize=EKSEN_PUNTO, color=IKINCIL_YAZI)
     tuval.draw()
 
 
@@ -278,7 +315,7 @@ def derinlik_grafigini_ciz(tuval, derinlikler, minimax_dugumleri, alfa_beta_dugu
     sade_eksen_bicimi(eksen)
 
     eksen.fill_between(
-        derinlikler, alfa_beta_dugumleri, minimax_dugumleri, color=SOLUK_YAZI, alpha=0.12,
+        derinlikler, alfa_beta_dugumleri, minimax_dugumleri, color=SOLUK_YAZI, alpha=0.18,
         linewidth=0, zorder=1, label="Budanan düğümler", gid="budanan_alan",
     )
     for veriler, renk, ad, gid in (
@@ -286,17 +323,19 @@ def derinlik_grafigini_ciz(tuval, derinlikler, minimax_dugumleri, alfa_beta_dugu
         (alfa_beta_dugumleri, TURUNCU, "Alfa-Beta", "alfa_beta"),
     ):
         eksen.plot(
-            derinlikler, veriler, color=renk, linewidth=1.5, marker="o", markersize=6,
-            markeredgecolor=YUZEY, markeredgewidth=1.5, solid_capstyle="round",
-            solid_joinstyle="round", zorder=3, label=ad, gid=gid,
+            derinlikler, veriler, color=renk, linewidth=SERI_KALINLIGI, marker="o",
+            markersize=SERI_NOKTA_BOYUTU, markeredgecolor=YUZEY, markeredgewidth=2,
+            solid_capstyle="round", solid_joinstyle="round", zorder=3, label=ad, gid=gid,
         )
 
-    # Seçili derinlik: ince dikey çizgi ve iki seride büyütülmüş nokta.
-    eksen.axvline(isaret, color=SOLUK_YAZI, linewidth=0.8, zorder=2, gid="secili_derinlik")
+    # Seçili derinlik: kalın dikey çizgi ve iki seride büyütülmüş nokta.
+    eksen.axvline(
+        isaret, color=IKINCIL_YAZI, linewidth=SECILI_CIZGI_KALINLIGI, zorder=2, gid="secili_derinlik",
+    )
     for sayi, renk in ((minimax_sayisi, MAVI), (alfa_beta_sayisi, TURUNCU)):
         eksen.plot(
-            [isaret], [sayi], linestyle="none", marker="o", markersize=9, color=renk,
-            markeredgecolor=YUZEY, markeredgewidth=2, zorder=4, gid="secili_nokta",
+            [isaret], [sayi], linestyle="none", marker="o", markersize=SECILI_NOKTA_BOYUTU, color=renk,
+            markeredgecolor=YUZEY, markeredgewidth=2.5, zorder=4, gid="secili_nokta",
         )
 
     # Çizgilerin sonunda tam ağaçtaki değerler (iki değer aynıysa tek etiket).
@@ -305,16 +344,20 @@ def derinlik_grafigini_ciz(tuval, derinlikler, minimax_dugumleri, alfa_beta_dugu
         uc_degerleri.append(alfa_beta_dugumleri[-1])
     for sayi in uc_degerleri:
         eksen.annotate(
-            str(sayi), (son_derinlik, sayi), xytext=(8, 0), textcoords="offset points",
-            ha="left", va="center", fontsize=8, color=IKINCIL_YAZI, gid="uc_etiketi",
+            str(sayi), (son_derinlik, sayi), xytext=(10, 0), textcoords="offset points",
+            ha="left", va="center", fontsize=ETIKET_PUNTO, fontweight="bold",
+            color=BIRINCIL_YAZI, gid="uc_etiketi",
         )
 
     etiketler = [str(d) for d in derinlikler]
     etiketler[-1] = etiketler[-1] + "\n(tam ağaç)"
     eksen.set_xticks(derinlikler, etiketler)
-    eksen.set_xlim(derinlikler[0] - 0.4, son_derinlik + 0.9)
-    eksen.set_ylim(0, max(minimax_dugumleri) * 1.1)
-    eksen.set_xlabel("Derinlik sınırı", fontsize=8, color=SOLUK_YAZI)
-    eksen.set_ylabel("Gezilen düğüm", fontsize=8, color=SOLUK_YAZI)
-    eksen.legend(loc="upper left", fontsize=8, frameon=True, facecolor=YUZEY, edgecolor="none", framealpha=1)
+    eksen.set_xlim(derinlikler[0] - 0.4, son_derinlik + 1.2)
+    eksen.set_ylim(0, max(minimax_dugumleri) * 1.12)
+    eksen.set_xlabel("Derinlik sınırı", fontsize=EKSEN_PUNTO, color=IKINCIL_YAZI)
+    eksen.set_ylabel("Gezilen düğüm", fontsize=EKSEN_PUNTO, color=IKINCIL_YAZI)
+    eksen.legend(
+        loc="upper left", fontsize=ACIKLAMA_PUNTO, frameon=True, facecolor=YUZEY, edgecolor="none",
+        framealpha=1,
+    )
     tuval.draw()
