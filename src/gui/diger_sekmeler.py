@@ -20,6 +20,7 @@ from tkinter import ttk
 import tkinter as tk
 
 from src.adversarial.comparison import compare_algorithms, get_scenarios
+from src.agent.koordinator import hasta_oyun_durumu, koordinator_plani
 from src.fuzzy.controller import evaluate_fuzzy_triage
 from src.gui import grafikler
 from src.gui.peas_belgesi import PEAS_BELGE_YOLU, peas_bilgisini_oku
@@ -30,6 +31,8 @@ from src.gui.ortak_durum import ortak_durum, hasta_var_mi
 # Minimax sekmesindeki derinlik seçenekleri. 20, örnek senaryolardaki en uzun
 # oyundan büyük olduğu için tam oyun ağacını kapsar.
 DERINLIK_SECENEKLERI = ("1", "2", "3", "4", "6", "20")
+# Hasta Girişi sekmesinde analiz edilen hastanın oyuna katıldığı senaryo.
+HASTA_SENARYOSU = "Bu hasta (Hasta Girişi'nden)"
 TAM_AGAC_DERINLIGI = 20  # en büyük seçenek; grafikte daha derine bakılmaz
 
 # Minimax sekmesindeki kutular (fonksiyonların ulaşabilmesi için burada tutulur).
@@ -136,6 +139,7 @@ def hasta_ajan_yazisi_olustur():
     satirlar.append("A — Eyleyici çıktıları (karar zincirinin bu hasta için ürettikleri):")
 
     # 1. eylem: aciliyet derecesi atamak (Modül 5, bulanık triyaj).
+    bulanik = None
     try:
         bulanik = evaluate_fuzzy_triage(ortak_durum["hasta"])
         seviye = bulanik["urgency_level"]
@@ -154,7 +158,29 @@ def hasta_ajan_yazisi_olustur():
         karar_yazisi = KARAR_ADLARI.get(karar, karar) + " (" + karar + ")"
     satirlar.append("  - Ön tanı / inceleme düzeyi (Modül 4, kural tabanı): " + karar_yazisi)
     satirlar.append("  - Açıklama zinciri: Hasta Girişi / Kural Karar sekmesinde gösterilir.")
-    satirlar.append("  - Kaynak tahsisi ve rota: Minimax / Alfa-Beta ve Arama sekmelerinde çalıştırılır.")
+
+    # 3. ve 4. eylem: sevk hedefi (Modül 2) ve yatak talebi (Modül 3).
+    # Koordinatör, yukarıdaki iki kararı birleştirip bu eylemleri üretir.
+    try:
+        plan = koordinator_plani(ortak_durum["karar_olgulari"], bulanik)
+        satirlar.append(
+            "  - Sevk hedefi (Modül 2, arama): " + plan["baslangic"] + " → " + plan["hedef"]
+        )
+        satirlar.append("      Gerekçe: " + plan["gerekce"])
+        if plan["oyun_puani"] is None:
+            yatak_yazisi = "bulanık skor üretilemediği için hasta oyuna katılamıyor"
+        else:
+            yatak_yazisi = (
+                str(plan["yatak_ihtiyaci"]) + " yatak, oyun puanı "
+                + str(plan["oyun_puani"]) + " (bulanık aciliyet skorundan)"
+            )
+        satirlar.append("  - Yatak talebi (Modül 3, kaynak paylaşımı): " + yatak_yazisi)
+        satirlar.append(
+            "      Rota Arama sekmesinde, yatak paylaşımı Minimax / Alfa-Beta "
+            "sekmesinde bu hastayla çalıştırılır."
+        )
+    except (TypeError, ValueError) as hata:
+        satirlar.append("  - Sevk hedefi ve yatak talebi: hesaplanamadı (" + str(hata) + ")")
     return "\n".join(satirlar)
 
 
@@ -199,6 +225,38 @@ def ajan_sekmesi_olustur(notebook):
     return sekme
 
 
+def senaryo_durumu_al(senaryo_adi):
+    """Senaryo adından oyun durumunu üretir.
+
+    HASTA_SENARYOSU seçildiyse durum, Hasta Girişi sekmesinde analiz edilen
+    hastadan üretilir: yatak ihtiyacını kural kararı (Modül 4), oyun puanını
+    bulanık aciliyet skoru (Modül 5) belirler. Diğer senaryolar sabittir.
+    Geçersiz senaryo adı KeyError, hasta yoksa ValueError verir.
+    """
+    if senaryo_adi != HASTA_SENARYOSU:
+        return get_scenarios()[senaryo_adi]
+
+    if not hasta_var_mi() or ortak_durum["hasta"] is None:
+        raise ValueError(
+            "Bu senaryo için önce Hasta Girişi sekmesinde bir hasta analiz edilmelidir."
+        )
+    bulanik = evaluate_fuzzy_triage(ortak_durum["hasta"])
+    return hasta_oyun_durumu(ortak_durum["karar_olgulari"], bulanik)
+
+
+def hasta_senaryo_notu(senaryo_adi):
+    """HASTA_SENARYOSU için hastanın oyuna hangi puan ve yatakla katıldığını yazar."""
+    if senaryo_adi != HASTA_SENARYOSU:
+        return None
+    bulanik = evaluate_fuzzy_triage(ortak_durum["hasta"])
+    plan = koordinator_plani(ortak_durum["karar_olgulari"], bulanik)
+    return (
+        "Hasta oyuna HASTA kimliğiyle katıldı: puan "
+        + str(plan["oyun_puani"]) + " (bulanık aciliyet skoru), yatak ihtiyacı "
+        + str(plan["yatak_ihtiyaci"]) + "."
+    )
+
+
 def minimax_sonucu_olustur(senaryo_adi, derinlik):
     """Seçilen senaryoda Minimax ve Alfa-Beta'yı çalıştırıp okunaklı sözlük döndürür.
 
@@ -206,12 +264,12 @@ def minimax_sonucu_olustur(senaryo_adi, derinlik):
     derinlik: derinlik sınırı (tam sayı).
     Geçersiz senaryo adı KeyError, geçersiz derinlik TypeError/ValueError verir.
     """
-    durum = get_scenarios()[senaryo_adi]
+    durum = senaryo_durumu_al(senaryo_adi)
     karsilastirma = compare_algorithms(durum, derinlik)
     minimax = karsilastirma["minimax"]
     alfa_beta = karsilastirma["alpha_beta"]
 
-    return {
+    sonuc = {
         "senaryo": senaryo_adi,
         "derinlik_siniri": karsilastirma["depth_limit"],
         "minimax": {
@@ -231,6 +289,10 @@ def minimax_sonucu_olustur(senaryo_adi, derinlik):
         "budanan_dugum": karsilastirma["pruned_nodes"],
         "tasarruf_yuzde": karsilastirma["savings_percent"],
     }
+    not_yazisi = hasta_senaryo_notu(senaryo_adi)
+    if not_yazisi is not None:
+        sonuc["hasta_notu"] = not_yazisi
+    return sonuc
 
 
 def derinlige_gore_dugum_sayilari(senaryo_adi):
@@ -240,7 +302,7 @@ def derinlige_gore_dugum_sayilari(senaryo_adi):
     1'den başlar ve oyun ağacının tamamının gezildiği ilk derinlikte durur; daha derin
     sınırlar aynı sonucu verir. Geçersiz senaryo adı KeyError verir.
     """
-    durum = get_scenarios()[senaryo_adi]
+    durum = senaryo_durumu_al(senaryo_adi)
     tam_agac_dugumu = compare_algorithms(durum, TAM_AGAC_DERINLIGI)["minimax"]["visited_nodes"]
 
     veriler = {"derinlikler": [], "minimax": [], "alfa_beta": []}
@@ -294,17 +356,21 @@ def minimax_sekmesi_olustur(notebook):
     aciklama = (
         "Minimax / Alfa-Beta: Kaynak paylaşım oyununda (yatak dağıtımı) iki algoritmanın "
         "aynı derinlikte en iyi hamle, değer ve gezilen düğüm sayısı karşılaştırması. "
-        "Hasta bilgisi kullanmaz. Gerçek modül: src/adversarial/."
+        "\"Bu hasta\" senaryosunda, Hasta Girişi sekmesinde analiz edilen hasta acil taraf "
+        "hastası olarak oyuna katılır; puanı bulanık aciliyet skorundan (Modül 5), yatak "
+        "ihtiyacı kural kararından (Modül 4) gelir. Gerçek modül: src/adversarial/."
     )
     ttk.Label(sekme, text=aciklama, wraplength=900).grid(row=0, column=0, columnspan=2, sticky="w")
 
     ust = ttk.Frame(sekme)
     ust.grid(row=1, column=0, columnspan=2, sticky="w", pady=(8, 0))
 
-    senaryo_adlari = list(get_scenarios())
+    sabit_senaryolar = list(get_scenarios())
+    senaryo_adlari = [HASTA_SENARYOSU] + sabit_senaryolar
     ttk.Label(ust, text="Senaryo:").grid(row=0, column=0)
-    senaryo_kutusu = ttk.Combobox(ust, values=senaryo_adlari, state="readonly", width=28)
-    senaryo_kutusu.set(senaryo_adlari[0])
+    senaryo_kutusu = ttk.Combobox(ust, values=senaryo_adlari, state="readonly", width=30)
+    # Varsayilan secim sabit senaryo: uygulama hasta analiz edilmeden de calisir durumda acilir.
+    senaryo_kutusu.set(sabit_senaryolar[0])
     senaryo_kutusu.grid(row=0, column=1, padx=(4, 12))
     minimax_kutulari["senaryo"] = senaryo_kutusu
 

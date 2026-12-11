@@ -9,6 +9,11 @@ src/search/informed_search.py (greedy_best_first, a_star).
     - sağ üstte hastane grafı, seçili algoritmanın bulduğu rota vurgulanarak çizilir,
     - sağ altta beş algoritmanın genişlettiği düğüm sayısı çubuk grafikle karşılaştırılır.
 Grafikler src/gui/grafikler.py ile çizilir; matplotlib yoksa yerlerinde bilgi mesajı çıkar.
+
+"Bu Hastanın Rotası" düğmesi hedefi elle seçtirmez: Hasta Girişi sekmesinde analiz
+edilen hastanın kural kararını (Modül 4) ve bulanık aciliyet seviyesini (Modül 5)
+src/agent/koordinator.py üzerinden okuyup hedef birimi belirler, sonra aramayı
+çalıştırır. Hedefin neden seçildiği kutuların altında yazar.
 """
 
 import tkinter as tk
@@ -17,7 +22,10 @@ from tkinter import ttk
 from src.search import hospital_graph
 from src.search.uninformed_search import bfs, dfs, ucs
 from src.search.informed_search import greedy_best_first, a_star
+from src.agent.koordinator import koordinator_plani
+from src.fuzzy.controller import evaluate_fuzzy_triage
 from src.gui import grafikler
+from src.gui.ortak_durum import ortak_durum, hasta_var_mi
 from src.gui.yazi_yardimci import sozlugu_yaziya_cevir, metin_kutusuna_yaz
 
 
@@ -33,9 +41,15 @@ ALGORITMALAR = {
 BILGILI_ALGORITMALAR = ("Greedy", "A*")
 SEZGISEL_SECENEKLERI = ("manhattan", "sld")
 
+HASTA_YOK_MESAJI = (
+    "Önce Hasta Girişi sekmesinde bir hasta analiz edin; hedef birim o hastanın "
+    "kural kararından ve bulanık aciliyet seviyesinden seçilir."
+)
+
 # Ekrandaki kutuları burada tutuyoruz ki fonksiyonlar onlara ulaşabilsin.
 arama_kutulari = {}
 sonuc_kutusu = None
+hedef_gerekce_etiketi = None
 
 # Grafik tuvalleri (FigureCanvasTkAgg); matplotlib yoksa None kalır.
 graf_tuvali = None
@@ -116,12 +130,39 @@ def aramayi_calistir():
     grafikleri_guncelle(sonuclar, algoritma_adi, baslangic, hedef, sezgisel)
 
 
+def hastanin_plani():
+    """Ortak durumdaki hasta için koordinatör planını döndürür; hasta yoksa None."""
+    if not hasta_var_mi() or ortak_durum["hasta"] is None:
+        return None
+    try:
+        bulanik = evaluate_fuzzy_triage(ortak_durum["hasta"])
+    except (TypeError, ValueError):
+        bulanik = None
+    return koordinator_plani(ortak_durum["karar_olgulari"], bulanik)
+
+
+def hastanin_rotasini_bul():
+    """Bu Hastanın Rotası: hedefi koordinatörden alır, kutulara yazar ve aramayı çalıştırır."""
+    plan = hastanin_plani()
+    if plan is None:
+        hedef_gerekce_etiketi.config(text=HASTA_YOK_MESAJI, foreground="red")
+        metin_kutusuna_yaz(sonuc_kutusu, HASTA_YOK_MESAJI)
+        return
+
+    arama_kutulari["baslangic"].set(plan["baslangic"])
+    arama_kutulari["hedef"].set(plan["hedef"])
+    hedef_gerekce_etiketi.config(
+        text="Hedef " + plan["hedef"] + " seçildi. " + plan["gerekce"], foreground="black",
+    )
+    aramayi_calistir()
+
+
 def arama_sekmesi_olustur(notebook):
     """Sekmenin çerçevesini oluşturup döndürür.
 
     Yerleşim: üstte seçim kutuları; altta solda sonuç yazısı, sağda üst üste iki grafik.
     """
-    global sonuc_kutusu, graf_tuvali, dugum_tuvali
+    global sonuc_kutusu, graf_tuvali, dugum_tuvali, hedef_gerekce_etiketi
 
     sekme = ttk.Frame(notebook, padding=10)
     sekme.columnconfigure(0, weight=1)   # sonuç yazısı
@@ -159,6 +200,14 @@ def arama_sekmesi_olustur(notebook):
     sezgisel_kutusu.set("manhattan")
     sezgisel_kutusu.grid(row=1, column=4, padx=(4, 12), pady=(6, 0), sticky="w")
     arama_kutulari["sezgisel"] = sezgisel_kutusu
+
+    # Hedefi hastadan alan düğme: karar zincirini Modül 4 ve 5'ten Modül 2'ye bağlar.
+    ttk.Button(ust, text="Bu Hastanın Rotası", command=hastanin_rotasini_bul).grid(
+        row=1, column=5, columnspan=2, pady=(6, 0), sticky="w",
+    )
+
+    hedef_gerekce_etiketi = ttk.Label(ust, text=HASTA_YOK_MESAJI, wraplength=880)
+    hedef_gerekce_etiketi.grid(row=2, column=0, columnspan=7, sticky="w", pady=(6, 0))
 
     sonuc_kutusu = tk.Text(sekme, width=40, height=20, wrap="word", font=("Consolas", 10), state="disabled")
     sonuc_kutusu.grid(row=1, column=0, sticky="nsew", pady=(8, 0), padx=(0, 8))
