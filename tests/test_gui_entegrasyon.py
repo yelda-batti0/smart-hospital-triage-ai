@@ -546,9 +546,10 @@ class MinimaxSekmesiTesti(unittest.TestCase):
         self.assertIs(diger.compare_algorithms, compare_algorithms)
 
     def test_senaryo_kutusu_gercek_senaryolari_listeler(self):
+        # Sabit senaryoların başında, Hasta Girişi'nden gelen hasta senaryosu durur.
         self.assertEqual(
             list(diger.minimax_kutulari["senaryo"]["values"]),
-            list(get_scenarios()),
+            [diger.HASTA_SENARYOSU] + list(get_scenarios()),
         )
 
     def test_sonuc_gercek_karsilastirma_ile_ayni(self):
@@ -1338,6 +1339,93 @@ class AramaGrafikleriTesti(unittest.TestCase):
         self.assertEqual(gid_ile_bul(graf, "rota"), [])
         self.assertEqual(len(gid_ile_bul(graf, "kenar")), len(yonsuz_kenarlar(hospital_graph.graph)) - 1)
         self.assertIn("rota bulunamadı", gid_ile_bul(graf, "alt_baslik")[0].get_text())
+
+
+class KararZinciriEntegrasyonTesti(unittest.TestCase):
+    """Hasta Girişi'nde analiz edilen hastanın Arama ve Minimax sekmelerine taşınması.
+
+    Karar zinciri: kural tabanı (Modül 4) ve bulanık triyaj (Modül 5) kararları
+    src/agent/koordinator.py üzerinden arama hedefine (Modül 2) ve kaynak
+    paylaşım oyununun hasta girdisine (Modül 3) dönüşür.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.pencere = tk_penceresi_ac()
+        cls.pencere.withdraw()
+        cls.notebook = ttk.Notebook(cls.pencere)
+        arama.arama_sekmesi_olustur(cls.notebook)
+        diger.minimax_sekmesi_olustur(cls.notebook)
+
+    @classmethod
+    def tearDownClass(cls):
+        ortak.hasta_bilgisini_sil()
+        cls.pencere.destroy()
+
+    def setUp(self):
+        ortak.hasta_bilgisini_sil()
+
+    def hastayi_kaydet(self):
+        """Yaş 70 + düşük tansiyon hastasını gerçek modüllerle analiz edip ortak duruma yazar."""
+        hasta = PatientData(
+            age=70, temperature=37.0, heart_rate=80, systolic_bp=85,
+            diastolic_bp=70, pain_level=2, chest_pain=False, lab_results={},
+        )
+        sonuc = evaluate_rule_based_triage(hasta)
+        ortak.hasta_bilgisini_kaydet(
+            hasta, patient_to_facts(hasta), sonuc["final_result"]["decision"]["facts"],
+        )
+        return hasta
+
+    def test_hasta_yokken_rota_dugmesi_uyari_verir(self):
+        arama.hastanin_rotasini_bul()
+
+        self.assertIn("Hasta Girişi", arama.hedef_gerekce_etiketi.cget("text"))
+
+    def test_hasta_varken_hedef_ve_baslangic_koordinatorden_gelir(self):
+        self.hastayi_kaydet()
+
+        arama.hastanin_rotasini_bul()
+
+        self.assertEqual(arama.arama_kutulari["baslangic"].get(), "ACIL")
+        self.assertEqual(arama.arama_kutulari["hedef"].get(), "YOGUN_BAKIM")
+        self.assertIn("YOGUN_BAKIM", arama.hedef_gerekce_etiketi.cget("text"))
+
+    def test_rota_dugmesi_aramayi_da_calistirir(self):
+        self.hastayi_kaydet()
+
+        arama.hastanin_rotasini_bul()
+
+        yazi = arama.sonuc_kutusu.get("1.0", "end")
+        self.assertIn("YOGUN_BAKIM", yazi)
+
+    def test_minimax_hasta_senaryosu_hasta_yokken_hata_gosterir(self):
+        diger.minimax_kutulari["senaryo"].set(diger.HASTA_SENARYOSU)
+        diger.minimax_kutulari["derinlik"].set("2")
+
+        diger.minimax_karsilastir()
+
+        self.assertTrue(diger.minimax_sonuc_kutusu.get("1.0", "end").startswith("Hata:"))
+
+    def test_minimax_hasta_senaryosu_hastayi_oyuna_katar(self):
+        self.hastayi_kaydet()
+
+        sonuc = diger.minimax_sonucu_olustur(diger.HASTA_SENARYOSU, 3)
+
+        self.assertEqual(sonuc["senaryo"], diger.HASTA_SENARYOSU)
+        self.assertIn("hasta_notu", sonuc)
+        self.assertIn("HASTA", sonuc["hasta_notu"])
+        self.assertEqual(sonuc["minimax"]["en_iyi_hamle"], sonuc["alfa_beta"]["en_iyi_hamle"])
+
+    def test_sabit_senaryolar_hastadan_etkilenmez(self):
+        self.hastayi_kaydet()
+        sabit = "Örnek (4 yatak, 3+3 hasta)"
+
+        sonuc = diger.minimax_sonucu_olustur(sabit, 20)
+        gercek = compare_algorithms(get_scenarios()[sabit], 20)
+
+        self.assertEqual(sonuc["minimax"]["gezilen_dugum"], gercek["minimax"]["visited_nodes"])
+        self.assertNotIn("hasta_notu", sonuc)
 
 
 class MinimaxGrafigiTesti(unittest.TestCase):
