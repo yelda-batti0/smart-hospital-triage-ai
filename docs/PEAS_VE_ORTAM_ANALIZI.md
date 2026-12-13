@@ -7,7 +7,7 @@ Bu belge, akıllı hastane sistemi içindeki numune taşıma robotunun **yalnız
 | Boyut | Tanım |
 |---|---|
 | **P — Başarı ölçütü (Performance Measure)** | Numuneyi laboratuvara ulaştırmak, yalnızca açık bağlantılardan geçmek, toplam ulaşım süresini azaltmak ve rota yoksa bunu doğru bildirmek. |
-| **E — Ortam (Environment)** | Tek katlı hastane bölümü; acil servis, laboratuvar, koridor kavşakları, malzeme deposu ve açık/kapalı bağlantılar. |
+| **E — Ortam (Environment)** | Tek katlı hastane bölümü; acil servis, laboratuvar, koridor kavşakları, malzeme deposu, ameliyathane, yoğun bakım ünitesi ve açık/kapalı bağlantılar. Ameliyathane ve yoğun bakım ortak haritanın parçasıdır; robot bu birimlerden geçebilir, ancak görev hedefi laboratuvardır. |
 | **A — Eyleyiciler (Actuators)** | Simülasyonda açık bağlantı üzerinden komşu düğüme ilerlemek ve hedefte durmak. |
 | **S — Sensörler / Girdiler (Sensors)** | Mevcut konum, hedef, harita, bağlantı süreleri ve kapalı koridor bilgisi. Bu bilgiler simülasyon verilerinden sağlanır. |
 
