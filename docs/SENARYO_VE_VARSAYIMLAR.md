@@ -13,7 +13,7 @@ ACIL → LAB senaryosu numune taşıma robotunun örnek görevidir. Ortak hastan
 Görev, numune paketi robota yüklenmiş ve robot acil servis teslim noktasındayken başlar. Robot laboratuvar numune kabul noktasına ulaştığında görev tamamlanmış kabul edilir. Yükleme, boşaltma ve numunenin laboratuvarda işlenmesi kapsam dışındadır.
 
 ## 3. Ortam ve hareket kuralları
-Robot tek katlı bir hastane bölümünde hareket eder. Acil servis, laboratuvar ve koridor kavşakları grafın düğümleridir. Geçilebilir yollar grafın kenarlarıdır. Robot yalnızca açık bir bağlantıyla bağlı komşu düğüme hareket edebilir. Başlangıç modelindeki bütün bağlantılar çift yönlüdür ve iki yönde aynı maliyete sahiptir.
+Robot tek katlı bir hastane bölümünde hareket eder. Acil servis, laboratuvar, koridor kavşakları, malzeme deposu, ameliyathane ve yoğun bakım ünitesi grafın düğümleridir. Geçilebilir yollar grafın kenarlarıdır. Robot yalnızca açık bir bağlantıyla bağlı komşu düğüme hareket edebilir. Başlangıç modelindeki bütün bağlantılar çift yönlüdür ve iki yönde aynı maliyete sahiptir.
 
 ## 4. Yol maliyeti
 Her bağlantıya saniye cinsinden pozitif, sabit bir geçiş süresi atanır. Rota maliyeti, geçilen bağlantıların sürelerinin toplamıdır. Süreler gerçek hastane ölçümleri değil, simülasyon için belirlenen örnek değerlerdir. En az bağlantı içeren yolun en düşük süreli yol olması zorunlu değildir.

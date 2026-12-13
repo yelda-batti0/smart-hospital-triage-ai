@@ -6,7 +6,7 @@ Dil Python 3.11. Aşağıdaki "Karar" satırları boş bırakılmıştır, sorum
 
 ## 1. Graf formatı (Rol 2 üretir; Rol 3, 4, 10 kullanır)
 
-Bu bölüm ortak hastane navigasyon grafını tanımlar. Rol 2 taslağıdır; Rol 3, 4, 10 ve koordinatörle entegrasyon öncesinde paylaşılacaktır.
+Bu bölüm ortak hastane navigasyon grafını tanımlar. Rol 2 tarafından hazırlanmıştır; Rol 3, 4, 10 ve koordinatör modülleri bu grafı kullanmaktadır.
 
 **Rota isteği ayrımı:** `start = "ACIL"`, `goal = "LAB"` yalnızca numune taşıma robotuna ait örnek varsayılanlardır. Ortak graf, farklı başlangıç ve hedeflerle yapılan rota isteklerini (ör. ACIL → AMELIYATHANE) de karşılayabilir. `AMELIYATHANE` ve `YOGUN_BAKIM` düğümleri kaynak paylaşım modülünün seçtiği hedeflerin haritadaki karşılığıdır; numune robotunun hastayı taşıdığı anlamına gelmez. Bu entegrasyon uygulanmıştır: `src/agent/koordinator.py` kural tabanının kararını ve bulanık aciliyet skorunu birleştirerek sevk hedefini ve yatak talebini üretir (`koordinator_plani`); Arama sekmesi `baslangic`/`hedef` alanlarıyla rotayı hesaplar, Minimax sekmesi `oyun_puani` ve `yatak_ihtiyaci` alanlarını kullanır.
 
@@ -15,7 +15,7 @@ Bu bölüm ortak hastane navigasyon grafını tanımlar. Rol 2 taslağıdır; Ro
 - Düğüm bilgileri: `nodes[id] = {"name": str, "x": float, "y": float, "floor": int}`. x ve y metre cinsindedir; bütün düğümlerde floor = 0.
 - Graf: `graph[id] = {komsu_id: gecis_suresi}` biçiminde komşuluk sözlüğü. Maliyet saniye cinsinden pozitif bir sayıdır.
 - Yön: yönsüz. Her bağlantı iki düğümün komşuluk sözlüğünde aynı maliyetle bulunur. Tablodaki her bağlantı bir kez yazılmıştır.
-- Başlangıç ve hedef ayrı `str` değişkenleridir; örnek: `start = "ACIL"`, `goal = "LAB"`. Her ikisi de graf içinde bulunmalıdır. Arama çağrıları grafı, başlangıcı ve hedefi parametre olarak almalıdır; örnek çağrı biçimi `search(graph, start, goal)` olabilir. Kesin fonksiyon adları ve imzalar Rol 3 ve 4 ile kararlaştırılacaktır. Haritadaki geçerli herhangi bir düğüm başlangıç veya hedef olabilir. Olmayan düğüm ile var olup erişilemeyen hedef farklı durumlardır.
+- Başlangıç ve hedef ayrı `str` değişkenleridir; örnek: `start = "ACIL"`, `goal = "LAB"`. Her ikisi de graf içinde bulunmalıdır. Arama çağrıları grafı, başlangıcı ve hedefi parametre olarak almalıdır; bilgisiz aramalar `bfs/dfs/ucs(graph, start, goal)`, bilgili aramalar `greedy_best_first/a_star(graph, start, goal, heuristic, nodes)` imzasını kullanır. Haritadaki geçerli herhangi bir düğüm başlangıç veya hedef olabilir. Olmayan düğüm ile var olup erişilemeyen hedef farklı durumlardır.
 - Navigasyon durumu: robotun bulunduğu düğüm kimliği. Eylem: açık bağlantıyla bağlı bir komşuya geçiş. Hedef testi: mevcut kimliğin goal ile eşitliği.
 - Başlangıç grafında tüm düğümler anahtar olarak yer alır. Komşusu kalmayan düğüm boş sözlükle korunur. Bilinmeyen düğüm kimliği geçersiz girdidir.
 
