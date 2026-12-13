@@ -54,7 +54,7 @@ python -m src.adversarial.comparison
 
 | Klasör | İçerik | Sorumlu |
 |--------|--------|---------|
-| `src/agent/` | PEAS ve ortam tanımı (belge: `docs/PEAS_SISTEM.md`) | Rol 1, 2 |
+| `src/agent/` | PEAS ve ortam tanımı (belge: `docs/PEAS_ORTAM.md`) | Rol 1, 2 |
 | `src/search/` | Hastane grafı, bilgisiz arama (BFS/DFS/UCS), bilgili arama (Greedy/A*) | Rol 2, 3, 4 |
 | `src/adversarial/` | Kaynak paylaşım oyunu, Minimax, Alfa-Beta, karşılaştırma | Rol 5, 6 |
 | `src/rules/` | Hasta modeli, kural tabanı, çıkarım motoru, açıklama | Rol 7, 8 |

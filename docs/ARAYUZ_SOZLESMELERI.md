@@ -8,7 +8,7 @@ Dil Python 3.11. Aşağıdaki "Karar" satırları boş bırakılmıştır, sorum
 
 Bu bölüm ortak hastane navigasyon grafını tanımlar. Rol 2 taslağıdır; Rol 3, 4, 10 ve koordinatörle entegrasyon öncesinde paylaşılacaktır.
 
-**Rota isteği ayrımı:** `start = "ACIL"`, `goal = "LAB"` yalnızca numune taşıma robotuna ait örnek varsayılanlardır. Ortak graf, farklı başlangıç ve hedeflerle yapılan rota isteklerini (ör. ACIL → AMELIYATHANE) de karşılayabilir. `AMELIYATHANE` ve `YOGUN_BAKIM` düğümleri kaynak paylaşım modülünün seçtiği hedeflerin haritadaki karşılığıdır; numune robotunun hastayı taşıdığı anlamına gelmez. Bu entegrasyon koordinatör (Rol 1) ve Rol 10 ile birlikte yürütülecektir.
+**Rota isteği ayrımı:** `start = "ACIL"`, `goal = "LAB"` yalnızca numune taşıma robotuna ait örnek varsayılanlardır. Ortak graf, farklı başlangıç ve hedeflerle yapılan rota isteklerini (ör. ACIL → AMELIYATHANE) de karşılayabilir. `AMELIYATHANE` ve `YOGUN_BAKIM` düğümleri kaynak paylaşım modülünün seçtiği hedeflerin haritadaki karşılığıdır; numune robotunun hastayı taşıdığı anlamına gelmez. Bu entegrasyon uygulanmıştır: `src/agent/koordinator.py` kural tabanının kararını ve bulanık aciliyet skorunu birleştirerek sevk hedefini ve yatak talebini üretir (`koordinator_plani`); Arama sekmesi `baslangic`/`hedef` alanlarıyla rotayı hesaplar, Minimax sekmesi `oyun_puani` ve `yatak_ihtiyaci` alanlarını kullanır.
 
 ### 1.1. Ortak veri yapıları
 - Düğüm kimliği: `str`. Geçerli kimlikler: `ACIL`, `K1`, `K2`, `K3`, `K4`, `K5`, `LAB`, `DEPO`, `AMELIYATHANE`, `YOGUN_BAKIM`.
