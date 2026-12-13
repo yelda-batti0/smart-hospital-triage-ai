@@ -10,7 +10,8 @@ Ortak harita notu:
     Bu grafın ACIL→LAB varsayılan rotası numune taşıma robotuna ait örnek senaryodur.
     Arama algoritmaları grafı, başlangıcı ve hedefi parametre olarak alarak farklı
     rota isteklerini (ör. ACIL→AMELIYATHANE) de karşılayabilir. Arama fonksiyonlarının
-    kesin imzası Rol 3 ve 4 ile kararlaştırılacaktır.
+    imzası: bfs/dfs/ucs(graph, start, goal) ve
+    greedy_best_first/a_star(graph, start, goal, heuristic, nodes).
 """
 
 # 1. Düğümler ve koordinat bilgileri (metre cinsinden x, y; kat = 0)
